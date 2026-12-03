@@ -1,0 +1,44 @@
+// Écran de fin de course : podium, tes deux voitures, ce que tu as gagné.
+import { MenuScene } from '../scenes/MenuScene.js';
+import { buildScreen } from '../scenes/screen.js';
+import { rows, buttons } from '../scenes/sheet.js';
+import { podium } from '../scenes/blocks.js';
+import { place } from '../scenes/ui.js';
+import { TEAMS, UI } from '../scenes/art.js';
+import { PLAYER } from '../core/race.js';
+import { DRIVERS, seasonOver } from '../core/season.js';
+import { G } from '../game/state.js';
+import { fanfare, coinSound } from '../platform/audio.js';
+
+export class PodiumScene extends MenuScene {
+  constructor() { super('podium'); }
+
+  enter(args) {
+    if (args.back) return;
+    const mine = G.race.cars.filter((c) => c.team === PLAYER);
+    fanfare(mine.some((c) => c.finished && c.finished <= 3));
+    this.time.delayedCall(900, () => coinSound());
+  }
+
+  render() {
+    const s = G.season, r = G.race, res = G.res, cfg = G.cfg, L = this.layer;
+    const mine = r.cars.filter((c) => c.team === PLAYER).sort((a, b) => a.slot - b.slot);
+    const winner = r.cars[r.finishOrder[0]];
+    const carRows = mine.map((c) => ({
+      left: `${c.slot ? 'B' : 'A'} · ${DRIVERS[c.id].split(' ')[0]}`, dot: PLAYER,
+      right: c.out ? 'Casse moteur' : `${place(c.finished)} · +${cfg.POINTS[c.finished - 1] || 0} pts`, rightColor: c.out ? UI.redCss : UI.inkCss,
+    }));
+    const money = [
+      { left: `Points (${res.pts[PLAYER]})`, right: `+${res.prize} €` },
+      { left: `Dépassements (${res.passes})`, right: `+${res.passMoney} €` },
+    ];
+    if (res.sponsor) money.push({ left: res.sponsor.name, right: res.sponsorOk ? `+${res.sponsorMoney} €` : 'Raté', rightColor: res.sponsorOk ? UI.greenCss : UI.softCss });
+    const last = seasonOver(s);
+    buildScreen(this, L, {
+      kicker: `Saison ${s.year} · course ${s.raceIndex}/${cfg.RACES}`, title: 'Arrivée', tint: winner ? TEAMS[winner.team].color : undefined,
+      right: this.link('Classements', () => this.scene.start('standings', { back: 'podium' })),
+      blocks: [podium(this, L, r), rows(this, L, carRows, 'Tes voitures'), rows(this, L, money, `Gains : +${res.money} € · budget ${s.money} €`)],
+      bottom: buttons(this, L, [{ label: last ? 'Bilan de la saison' : 'Garage', onTap: () => this.scene.start(last ? 'seasonEnd' : 'garage') }]),
+    });
+  }
+}

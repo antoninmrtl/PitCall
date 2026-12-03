@@ -1,0 +1,49 @@
+// Bilan de saison et intersaison : coupe, classement final, un renfort à choisir, puis saison suivante.
+import { MenuScene } from '../scenes/MenuScene.js';
+import { buildScreen } from '../scenes/screen.js';
+import { rows, buttons } from '../scenes/sheet.js';
+import { trophy, choiceRows } from '../scenes/blocks.js';
+import { TEAMS, UI } from '../scenes/art.js';
+import { place } from '../scenes/ui.js';
+import { PLAYER } from '../core/race.js';
+import { championshipRank, OFFSEASON, nextCareer, createSeason } from '../core/season.js';
+import { G, saveGame } from '../game/state.js';
+import * as store from '../platform/storage.js';
+import { fanfare, lightBeep } from '../platform/audio.js';
+
+export class SeasonEndScene extends MenuScene {
+  constructor() { super('seasonEnd'); }
+
+  enter() {
+    const s = G.season;
+    this.choice ??= 'driver';
+    if (!s.endDone) { // une seule fois par saison
+      s.endDone = true;
+      const rank = championshipRank(s);
+      s.newBest = store.saveBest(s.points[PLAYER]);
+      if (rank === 1) store.addTitle();
+      saveGame();
+      fanfare(rank === 1);
+    }
+  }
+
+  render() {
+    const s = G.season, L = this.layer, rank = championshipRank(s);
+    const table = s.points.map((p, t) => ({ t, p })).sort((a, b) => b.p - a.p)
+      .map(({ t, p }, i) => ({ left: `${i + 1}. ${t === PLAYER ? 'Ton écurie' : TEAMS[t].name}`, right: `${p} pts`, dot: t, bold: t === PLAYER }));
+    const titles = store.loadTitles();
+    buildScreen(this, L, {
+      kicker: `Fin de la saison ${s.year}`, title: rank === 1 ? 'Champion !' : `${place(rank)} du championnat`,
+      sub: `${s.points[PLAYER]} pts${s.newBest ? ' · nouveau record' : ` · record ${store.loadBest()}`} · ${titles} titre${titles > 1 ? 's' : ''}`,
+      tint: rank === 1 ? 0xf5c242 : 0x8e8e93,
+      blocks: [
+        trophy(this, L, rank), rows(this, L, table, 'Classement final'),
+        choiceRows(this, L, `Prépare la saison ${s.year + 1}`, OFFSEASON.map((o) => ({ id: o.id, title: o.name, desc: o.desc })), this.choice, (id) => { this.choice = id; lightBeep(); this.build(); }),
+      ],
+      bottom: buttons(this, L, [
+        { label: `Saison ${s.year + 1}`, onTap: () => { G.season = createSeason(G.cfg, Math.random, nextCareer(s, this.choice)); saveGame(); this.scene.start('garage'); } },
+        { label: 'Menu', onTap: () => this.scene.start('title') },
+      ]),
+    });
+  }
+}

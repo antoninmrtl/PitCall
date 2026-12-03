@@ -45,7 +45,8 @@ export class CamDirector {
     const L = this.scene.L, box = L.track, mine = r.cars.filter((c) => c.team === PLAYER);
     let tx = box.x + box.w / 2, ty = box.y + box.h / 2, tz = 1, trot = 0;
     const follow = (c) => { const sp = view.sprites[c.id]; tx = sp.x; ty = sp.y; return sp; };
-    if (this.mode === 'tv') { const p = this.tvPoint(view, r, anyCar); tx = p.x; ty = p.y; tz = 2; }
+    if (this.focusId != null) { follow(r.cars[this.focusId]); tz = 2.6; } // stand : on filme la voiture
+    else if (this.mode === 'tv') { const p = this.tvPoint(view, r, anyCar); tx = p.x; ty = p.y; tz = 2; }
     else if (this.mode === 'A' || this.mode === 'B') { follow(mine[this.mode === 'A' ? 0 : 1]); tz = 2.3; }
     else if (this.mode === 'chase') { const sp = follow(mine[0]); tz = 2.8; trot = -(sp.angle + Math.PI / 2); }
     const k = Math.min(1, dt * 4);

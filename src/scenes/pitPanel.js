@@ -1,0 +1,92 @@
+// Interface dédiée du stand : remplace les deux cartes de voiture pendant qu'on prépare un arrêt
+// ou qu'une voiture est dans la voie des stands. Choix de la gomme, demande / annulation, progression.
+import { TIRES } from '../core/config.js';
+import { PLAYER, requestPit, setPitCompound, toPitEntry, running } from '../core/race.js';
+import { TEAMS, UI } from './art.js';
+import { text, card, fr } from './ui.js';
+import { tireChip } from './blocks.js';
+import { Layer } from './ui.js';
+
+const PIT = 0x5e5ce6, KEYS = ['soft', 'medium', 'hard'];
+
+export class PitPanel {
+  constructor(scene, slot, auto = false) {
+    const u = scene.L.u, A = scene.hud.cardArea, r = scene.race;
+    this.scene = scene; this.slot = slot; this.auto = auto; this.layer = new Layer();
+    this.car = r.cars.find((c) => c.team === PLAYER && c.slot === slot);
+    const c = this.car;
+    this.sel = c.pit?.compound || c.pitReq || (c.tire === 'soft' ? 'medium' : 'soft');
+    const add = (o) => this.layer.add(o), pad = 12 * u;
+    const bg = add(scene.add.graphics().setDepth(14));
+    card(bg, A.x, A.y, A.w, A.h, u, 14);
+    bg.fillStyle(PIT, 1).fillRoundedRect(A.x, A.y, A.w, 5 * u, { tl: 14 * u, tr: 14 * u, bl: 0, br: 0 });
+    add(scene.add.zone(A.x + A.w / 2, A.y + A.h / 2, A.w, A.h).setInteractive().setDepth(14)); // bloque les cartes dessous
+    bg.fillStyle(TEAMS[PLAYER].color, 1).fillCircle(A.x + pad + 13 * u, A.y + pad + 16 * u, 13 * u);
+    add(text(scene, A.x + pad + 13 * u, A.y + pad + 16 * u, slot ? 'B' : 'A', 16, '#fff', [0.5, 0.5]).setDepth(15));
+    add(text(scene, A.x + pad + 34 * u, A.y + pad + 16 * u, 'Stand', 20, UI.inkCss, [0, 0.5]).setDepth(15));
+    // fermer
+    const cx = A.x + A.w - pad - 14 * u, cy = A.y + pad + 16 * u;
+    bg.fillStyle(0x767680, 0.12).fillCircle(cx, cy, 14 * u);
+    bg.lineStyle(2.2 * u, 0x8e8e93, 1).lineBetween(cx - 5 * u, cy - 5 * u, cx + 5 * u, cy + 5 * u).lineBetween(cx - 5 * u, cy + 5 * u, cx + 5 * u, cy - 5 * u);
+    add(scene.add.zone(cx, cy, 44 * u, 44 * u).setInteractive().setDepth(16)).on('pointerdown', () => scene.closePit());
+    // état actuel
+    this.stateT = add(text(scene, A.x + pad + 20 * u, A.y + pad + 46 * u, '', 13, UI.softCss, [0, 0.5]).setDepth(15));
+    this.stateY = A.y + pad + 46 * u;
+    // trois gommes
+    const tw = (A.w - 2 * pad - 12 * u) / 3, ty = A.y + pad + 62 * u;
+    const th = Math.max(48 * u, Math.min(62 * u, A.h - (ty - A.y) - 44 * u - 2 * pad));
+    this.tiles = KEYS.map((key, i) => {
+      const t = TIRES[key], x = A.x + pad + i * (tw + 6 * u);
+      add(text(scene, x + tw / 2, ty + th * 0.56, t.name, 14, UI.inkCss, [0.5, 0.5]).setDepth(16));
+      add(text(scene, x + tw / 2, ty + th * 0.82, `${t.grip > 0 ? '+' : ''}${fr(t.grip * 100, 1)} % · ${t.life} s`, 11, UI.softCss, [0.5, 0.5]).setDepth(16));
+      add(scene.add.zone(x + tw / 2, ty + th / 2, tw, th).setInteractive().setDepth(17)).on('pointerdown', () => this.pick(key));
+      return { key, x, y: ty, w: tw, h: th };
+    });
+    // bouton principal
+    this.btn = { x: A.x + pad, y: A.y + A.h - pad - 44 * u, w: A.w - 2 * pad, h: 44 * u };
+    this.btnT = add(text(scene, this.btn.x + this.btn.w / 2, this.btn.y + 22 * u, '', 16, '#fff', [0.5, 0.5]).setDepth(17));
+    add(scene.add.zone(this.btn.x + this.btn.w / 2, this.btn.y + 22 * u, this.btn.w, 44 * u).setInteractive().setDepth(17)).on('pointerdown', () => this.action());
+    this.g = add(scene.add.graphics().setDepth(15));
+  }
+
+  pick(key) {
+    const r = this.scene.race, c = this.car;
+    this.sel = key;
+    if (c.pit) setPitCompound(r, c.id, key);
+    else if (c.pitReq) requestPit(r, c.id, key);
+    this.scene.sfxTick?.();
+  }
+
+  action() {
+    const r = this.scene.race, c = this.car;
+    if (!running(c) || c.pit) return;
+    if (c.pitReq) { requestPit(r, c.id, null); this.scene.onPitCancel?.(c); }
+    else if (requestPit(r, c.id, this.sel)) this.scene.onPitRequest?.(c);
+  }
+
+  update(time) {
+    const s = this.scene, r = s.race, c = this.car, u = s.L.u, g = this.g, cfg = r.cfg;
+    g.clear();
+    tireChip(g, this.stateT.x - 11 * u, this.stateY, 7 * u, c.tire);
+    this.stateT.setText(`${TIRES[c.tire].name} · gomme ${Math.round(c.tread * 100)} % · moteur ${Math.round(c.heat * 100)} %`);
+    for (const t of this.tiles) {
+      const on = t.key === (c.pit?.compound || this.sel);
+      g.fillStyle(on ? PIT : 0xf2f2f7, on ? 0.12 : 1).fillRoundedRect(t.x, t.y, t.w, t.h, 10 * u);
+      if (on) g.lineStyle(2 * u, PIT, 1).strokeRoundedRect(t.x, t.y, t.w, t.h, 10 * u);
+      tireChip(g, t.x + t.w / 2, t.y + t.h * 0.26, Math.min(11 * u, t.h * 0.18), t.key);
+    }
+    const B = this.btn, rad = 12 * u;
+    let label, fill = PIT, prog = -1;
+    if (!running(c)) { label = c.out ? 'Voiture arrêtée' : 'Course finie'; fill = 0xc7c7cc; }
+    else if (c.pit) {
+      if (c.pit.phase === 'stop') { prog = 1 - (c.pit.until - r.t) / cfg.STOP_TIME; label = `Changement des pneus ${fr(Math.max(0, c.pit.until - r.t))} s`; }
+      else label = c.pit.phase === 'in' ? 'Voie des stands…' : 'Sortie des stands !';
+    } else if (c.pitReq) { label = `Annuler · entrée dans ${Math.round(toPitEntry(r, c))} m`; fill = UI.red; }
+    else label = `Rentrer au stand : ${TIRES[this.sel].name}`;
+    g.fillStyle(fill, prog >= 0 ? 0.25 : 1).fillRoundedRect(B.x, B.y, B.w, B.h, rad);
+    if (prog >= 0) g.fillStyle(fill, 1).fillRoundedRect(B.x, B.y, Math.max(2 * rad, B.w * prog), B.h, rad);
+    this.btnT.setText(label);
+  }
+
+  destroy() { this.layer.destroy(); }
+}

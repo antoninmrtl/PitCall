@@ -1,0 +1,234 @@
+// La course : circuit filmé, tableau de bord, panneau du stand, pause. À l'arrivée → écran Podium.
+import { createRace, step, order, PLAYER, ORDER_COST } from '../core/race.js';
+import { buildTrack } from '../core/track.js';
+import { endRace, raceSetup } from '../core/season.js';
+import { makeRng } from '../core/rng.js';
+import { G, saveGame } from '../game/state.js';
+import { RaceHud, carHint } from '../scenes/raceHud.js';
+import { PitPanel } from '../scenes/pitPanel.js';
+import { CAMS } from '../scenes/camera.js';
+import { Layer, text, place } from '../scenes/ui.js';
+import { showSheet, header, buttons } from '../scenes/sheet.js';
+import { routeCameras, buildStage, onResize } from '../scenes/stage.js';
+import { TEAMS, UI } from '../scenes/art.js';
+import * as sfx from '../platform/audio.js';
+import * as store from '../platform/storage.js';
+
+const SUB = 1 / 60; // pas de simulation
+
+export class RaceScene extends Phaser.Scene {
+  constructor() { super('race'); }
+
+  create() {
+    this.cfg = G.cfg;
+    this.track ||= buildTrack();
+    routeCameras(this);
+    const s = G.season;
+    this.raceNo = s.raceIndex + 1;
+    this.race = G.race = createRace(makeRng((Math.random() * 1e9) | 0), this.cfg, raceSetup(s));
+    this.phase = 'lights'; this.lightT = 0; this.lightN = 0; this.paused = false; this.acc = 0;
+    this.pitSlot = null; this.pitPanel = null;
+    this.camMode = store.loadCamera();
+    this.tuto = !store.tutoSeen() && s.raceIndex === 0 && s.year === 1 ? { queue: [], seen: {} } : null;
+    const kb = this.input.keyboard;
+    kb.on('keydown-P', () => this.togglePause());
+    kb.on('keydown-ESC', () => this.togglePause());
+    kb.on('keydown-M', () => sfx.setMuted(!sfx.isMuted()));
+    kb.on('keydown-C', () => this.nextCamera());
+    kb.on('keydown-ENTER', () => this.primary?.());
+    this.input.on('pointerdown', () => sfx.unlockAudio());
+    const away = () => { if (window.__noAutoPause) return; if (!this.paused && this.phase !== 'done') this.pause(); sfx.setEngine(0); };
+    const vis = () => { if (document.hidden) away(); };
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('blur', away);
+    this.events.once('shutdown', () => { document.removeEventListener('visibilitychange', vis); window.removeEventListener('blur', away); sfx.setEngine(0); });
+    onResize(this, () => this.build());
+    this.build();
+  }
+
+  build() {
+    buildStage(this, this.race, this.camMode);
+    this.hudLayer = new Layer(); this.sheetLayer = new Layer(); this.toastObj = null;
+    this.hud = new RaceHud(this, this.hudLayer);
+    this.pitPanel = null;
+    if (this.pitSlot !== null) this.openPit(this.pitSlot, this.pitAuto);
+    if (this.paused) this.showPause(false);
+    if (this.phase === 'lights') this.view.drawLights(this.lightN, false);
+  }
+
+  nextCamera() {
+    const i = CAMS.findIndex((c) => c.id === this.director.mode), c = CAMS[(i + 1) % CAMS.length];
+    this.director.mode = this.camMode = c.id; store.saveCamera(c.id);
+    this.hud.flashCamera(c.name);
+  }
+
+  // ---------- pause ----------
+  showPause(anim = true) {
+    this.sheetLayer.destroy(); this.primary = null;
+    if (!this.paused) return;
+    showSheet(this, this.sheetLayer, [
+      header(this, this.sheetLayer, null, 'Pause', 'La course attend.'),
+      buttons(this, this.sheetLayer, [{ label: 'Reprendre', onTap: () => this.togglePause() }, { label: 'Abandonner la course', onTap: () => this.quit(), color: UI.red }]),
+    ], { anim });
+  }
+  togglePause() {
+    if (this.phase === 'done') return;
+    this.paused = !this.paused;
+    if (this.paused) sfx.setEngine(0);
+    this.showPause(true);
+  }
+  pause() { if (!this.paused) this.togglePause(); }
+  quit() { sfx.setEngine(0); this.scene.start('title'); }
+
+  // ---------- stand ----------
+  openPit(slot, auto = false) {
+    sfx.unlockAudio();
+    const c = this.race.cars.find((x) => x.team === PLAYER && x.slot === slot);
+    if (!c || c.out || c.finished) { sfx.denySound(); return; }
+    this.pitPanel?.destroy();
+    this.pitSlot = slot; this.pitAuto = auto;
+    this.pitPanel = new PitPanel(this, slot, auto);
+    this.hud.setCardsVisible(false);
+    this.tip('pit', 'Choisis la gomme, puis « Rentrer au stand » : la voiture s’arrête au prochain passage.');
+  }
+  closePit() {
+    this.pitPanel?.destroy(); this.pitPanel = null; this.pitSlot = null;
+    this.hud.setCardsVisible(true);
+  }
+  onPitRequest(c) { sfx.defendSound(); const p = this.view.sprites[c.id]; this.juice.pop(p.x, p.y - 20 * this.L.u, 'Stand', '#5e5ce6', 17, 300); }
+  onPitCancel() { sfx.denySound(); }
+  sfxTick() { sfx.lightBeep(); }
+
+  // ---------- ordres ----------
+  playerOrder(slot, kind) {
+    sfx.unlockAudio();
+    const r = this.race, c = r.cars.find((x) => x.team === PLAYER && x.slot === slot);
+    if (this.paused || this.phase !== 'race') return;
+    if (order(r, c.id, kind)) {
+      const p = this.view.sprites[c.id], u = this.L.u;
+      if (kind === 'attack') { sfx.attackSound(); this.director.punch = 0.06; this.juice.trauma = Math.min(1, this.juice.trauma + 0.08); this.juice.pop(p.x, p.y - 20 * u, 'Attaque', '#d95a00', 17, 250); }
+      else if (kind === 'defend') { sfx.defendSound(); this.juice.pop(p.x, p.y - 20 * u, 'Défense', '#1d8aa8', 17, 250); }
+      else { sfx.coinSound(); this.juice.pop(p.x, p.y - 20 * u, 'Éco', '#1f8a3c', 17, 250); }
+      if (r.energy[PLAYER] < this.cfg.ATTACK_COST) this.tip('energy', 'L’énergie est partagée par A et B. « Éco » la recharge et refroidit le moteur.');
+      if (c.heat >= this.cfg.HEAT_WARN) this.tip('heat', 'Moteur trop chaud ! Encore des attaques et il peut casser. Passe en Éco.');
+    } else {
+      sfx.denySound();
+      if (!c.finished && !c.out && r.energy[PLAYER] < ORDER_COST(this.cfg, kind)) this.hud.denyEnergy();
+    }
+  }
+
+  // ---------- conseils de la première course ----------
+  tip(key, str) {
+    if (!this.tuto || this.tuto.seen[key]) return;
+    this.tuto.seen[key] = true; this.tuto.queue.push(str);
+    if (!this.toastObj) this.nextToast();
+  }
+  nextToast() {
+    const str = this.tuto?.queue.shift();
+    if (!str) { this.toastObj = null; return; }
+    const L = this.L, u = L.u, box = L.track;
+    const t = text(this, box.x + box.w / 2, box.y + box.h - 16 * u, str, 15, '#fff', [0.5, 1]).setDepth(31).setWordWrapWidth(box.w - 56 * u).setAlign('center');
+    const g = this.add.graphics().setDepth(30);
+    g.fillStyle(UI.ink, 0.88).fillRoundedRect(t.x - t.width / 2 - 14 * u, t.y - t.height - 10 * u, t.width + 28 * u, t.height + 20 * u, 14 * u);
+    this.toastObj = { t, g };
+    for (const o of [t, g]) { o.alpha = 0; this.tweens.add({ targets: o, alpha: 1, duration: 200 }); }
+    this.time.delayedCall(4000, () => {
+      if (!t.active) { this.nextToast(); return; }
+      this.tweens.add({ targets: [t, g], alpha: 0, duration: 250, onComplete: () => { t.destroy(); g.destroy(); this.nextToast(); } });
+    });
+  }
+  tutoWatch() {
+    const r = this.race;
+    for (const c of r.cars.filter((x) => x.team === PLAYER)) {
+      const h = carHint(r, c), n = c.slot ? 'B' : 'A';
+      if (h.suggest === 'attack') this.tip('contact', `${n} est collée à un rival : touche Attaque pour doubler.`);
+      if (h.suggest === 'defend') this.tip('attacked', `Un rival attaque ${n} : Défense bloque le dépassement.`);
+      if (c.tread < 0.35 && !c.pits) this.tip('tires', `Les pneus de ${n} s’usent : touche Stand pour en changer.`);
+    }
+  }
+
+  // ---------- boucle ----------
+  update(time, delta) {
+    const realDt = Math.min(0.05, delta / 1000), r = this.race;
+    if (!this.paused) {
+      if (this.phase === 'lights') this.startLights(realDt);
+      else { this.acc += realDt * this.juice.timeScale(time); while (this.acc >= SUB) { this.acc -= SUB; this.tick(SUB); } }
+    }
+    this.view.update(time);
+    const pc = this.pitSlot !== null ? r.cars.find((c) => c.team === PLAYER && c.slot === this.pitSlot) : null;
+    this.director.focusId = pc && (pc.pit || pc.pitReq) ? pc.id : null;
+    this.director.update(realDt, this.view, r, this.juice.shake, false);
+    this.hud.update(time);
+    this.pitPanel?.update(time);
+    this.juice.update(this.paused ? 0 : realDt);
+    if (!this.paused && this.phase === 'race') {
+      const v = r.cars.filter((c) => c.team === PLAYER).reduce((a, c) => a + c.v, 0) / 2;
+      sfx.setEngine(Math.min(1, v / 40));
+    }
+  }
+
+  startLights(dt) {
+    this.lightT += dt;
+    const n = Math.min(3, Math.floor(this.lightT / 0.7) + 1);
+    if (n !== this.lightN && this.lightT < 2.1) { this.lightN = n; sfx.lightBeep(); }
+    if (this.lightT >= 2.6) {
+      this.phase = 'race'; sfx.goBeep(); this.view.drawLights(3, true);
+      this.time.delayedCall(700, () => this.view?.drawLights(-1));
+      this.tip('go', 'Tes voitures A et B roulent seules. Toi, tu donnes les ordres.');
+    } else this.view.drawLights(n, false);
+  }
+
+  tick(dt) {
+    const r = this.race;
+    if (r.over) { for (const c of r.cars) { c.v *= 0.985; c.s += c.v * dt; } return; } // roue libre après l'arrivée
+    const evs = step(r, dt);
+    if (this.tuto) this.tutoWatch();
+    for (const e of evs) this.onEvent(e);
+  }
+
+  onEvent(e) {
+    const r = this.race, u = this.L.u, sp = (id) => this.view.sprites[id];
+    if (e.type === 'pass') {
+      const b = r.cars[e.car], f = r.cars[e.over];
+      this.view.dodge(f.id);
+      if (b.team === PLAYER && f.team !== PLAYER) {
+        sfx.passSound();
+        this.juice.feedback('small', sp(b.id).x, sp(b.id).y, [TEAMS[PLAYER].color, 0xffffff, 0xffcc00]);
+        this.juice.pop(sp(b.id).x, sp(b.id).y - 22 * u, '+1', UI.greenCss, 24);
+      } else if (f.team === PLAYER && b.team !== PLAYER) {
+        sfx.lostSound();
+        this.juice.trauma = Math.min(1, this.juice.trauma + 0.1);
+        this.juice.pop(sp(f.id).x, sp(f.id).y - 22 * u, '-1', UI.redCss, 24);
+      }
+    } else if (e.type === 'pitIn') {
+      const c = r.cars[e.car];
+      if (c.team === PLAYER && this.pitSlot === null) this.openPit(c.slot, true);
+    } else if (e.type === 'pitDone') {
+      const c = r.cars[e.car];
+      if (c.team === PLAYER) { sfx.coinSound(); this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, 'Pneus neufs', '#5e5ce6', 16, 400); }
+    } else if (e.type === 'pitOut') {
+      const c = r.cars[e.car];
+      if (c.team === PLAYER && this.pitSlot === c.slot && this.pitAuto) this.time.delayedCall(700, () => { if (this.pitSlot === c.slot && !c.pit) this.closePit(); });
+    } else if (e.type === 'broken') {
+      const c = r.cars[e.car];
+      this.juice.feedback(c.team === PLAYER ? 'medium' : 'small', sp(c.id).x, sp(c.id).y, [0x3a3a3c, 0x8e8e93, 0xff9500]);
+      this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, 'Casse !', UI.redCss, 20, 700);
+      if (c.team === PLAYER) { sfx.lostSound(); if (this.pitSlot === c.slot) this.closePit(); }
+    } else if (e.type === 'finish') {
+      const c = r.cars[e.car];
+      if (c.team === PLAYER) {
+        this.juice.feedback(e.place <= 2 ? 'medium' : 'small', sp(c.id).x, sp(c.id).y, [0x1c1c1e, 0xffffff, TEAMS[PLAYER].color]);
+        this.juice.pop(sp(c.id).x, sp(c.id).y - 24 * u, place(e.place), TEAMS[PLAYER].css, 26, 700);
+        sfx.coinSound();
+        if (this.pitSlot === c.slot) this.closePit();
+      }
+    } else if (e.type === 'over') {
+      this.phase = 'done';
+      sfx.setEngine(0);
+      G.res = endRace(G.season, r);
+      saveGame();
+      if (this.tuto) store.setTutoSeen();
+      this.time.delayedCall(1600, () => this.scene.start('podium'));
+    }
+  }
+}

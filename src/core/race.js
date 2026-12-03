@@ -13,13 +13,13 @@ const mod = (a, n) => ((a % n) + n) % n;
 /**
  * @param rng   hasard reproductible
  * @param cfg   CONFIG
- * @param setup { raceIndex, levels: {engine, aero, battery, tank}, tires?: ['medium', 'medium'] }
+ * @param setup { raceIndex, year?, levels: {engine, aero, battery, tank}, tires?: ['medium', 'medium'], talent?: [6 nombres] }
  */
 export function createRace(rng, cfg, setup) {
   const lv = setup.levels;
   const teamSpeed = [
     cfg.BASE_SPEED * (1 + 0.013 * lv.engine),
-    ...cfg.RIVAL_SPEED.map((v) => v + cfg.RIVAL_GROWTH * setup.raceIndex),
+    ...cfg.RIVAL_SPEED.map((v) => v + cfg.RIVAL_GROWTH * setup.raceIndex + cfg.YEAR_GROWTH * ((setup.year || 1) - 1)),
   ];
   const cars = [];
   for (let team = 0; team < cfg.TEAMS; team++) {
@@ -27,7 +27,7 @@ export function createRace(rng, cfg, setup) {
       const plan = team === PLAYER ? null : rivalPlan(rng);
       cars.push({
         id: cars.length, team, slot: k, // slot 0 = voiture A, 1 = voiture B
-        base: teamSpeed[team] + (rng() * 2 - 1) * cfg.DRIVER_SPREAD,
+        base: teamSpeed[team] + (setup.talent ? setup.talent[cars.length] : (rng() * 2 - 1) * cfg.DRIVER_SPREAD),
         s: 0, v: 0, form: 0, pass: 0, finished: 0, rank: 0, out: false,
         attackUntil: 0, defendUntil: 0, ecoUntil: 0, readyAt: 0, passes: 0, lane: 0,
         tire: team === PLAYER ? (setup.tires?.[k] || 'medium') : plan.start, tread: 1, heat: 0,

@@ -2,7 +2,7 @@
 // Lancer : node tools/simulate.js [nombre de saisons]
 import { CONFIG, UPGRADES } from '../src/core/config.js';
 import { createRace, step, order, standings, PLAYER, requestPit, running } from '../src/core/race.js';
-import { createSeason, endRace, buyUpgrade, upgradeCost, championshipRank } from '../src/core/season.js';
+import { createSeason, endRace, buyUpgrade, upgradeCost, championshipRank, raceSetup } from '../src/core/season.js';
 
 function makeRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const DT = 1 / 30, REACT = 0.3;
@@ -46,10 +46,10 @@ function attackAtContact(r, cars) {
 }
 
 function playSeason(name, seed) {
-  const rng = makeRng(seed), season = createSeason(CONFIG);
+  const rng = makeRng(seed), season = createSeason(CONFIG, rng);
   let racePts = 0, broken = 0, pits = 0;
   for (let k = 0; k < CONFIG.RACES; k++) {
-    const r = createRace(rng, CONFIG, { raceIndex: season.raceIndex, levels: season.levels, tires: strategies[name].tires });
+    const r = createRace(rng, CONFIG, { ...raceSetup(season), tires: strategies[name].tires });
     let next = 0;
     while (!r.over && r.t < 300) { if (r.t >= next) { strategies[name].play(r); next = r.t + REACT; } step(r, DT); }
     racePts += endRace(season, r).pts[PLAYER];

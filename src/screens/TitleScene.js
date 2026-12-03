@@ -1,0 +1,96 @@
+// Accueil : une vraie course de démo tourne sur le circuit (caméra TV), le titre et les boutons dessous.
+import { createRace, step } from '../core/race.js';
+import { buildTrack } from '../core/track.js';
+import { createSeason, seasonOver } from '../core/season.js';
+import { makeRng } from '../core/rng.js';
+import { G, loadGame, saveGame } from '../game/state.js';
+import { routeCameras, buildStage, onResize } from '../scenes/stage.js';
+import { Layer, text, button, iconButton, ICONS } from '../scenes/ui.js';
+import { UI, TEAMS } from '../scenes/art.js';
+import { PLAYER } from '../core/race.js';
+import * as sfx from '../platform/audio.js';
+import * as store from '../platform/storage.js';
+import { VERSION } from '../platform/version.js';
+
+const SUB = 1 / 60;
+
+export class TitleScene extends Phaser.Scene {
+  constructor() { super('title'); }
+
+  create() {
+    this.cfg = G.cfg;
+    this.track ||= buildTrack();
+    loadGame();
+    routeCameras(this);
+    this.newDemo();
+    this.confirmUntil = 0;
+    this.input.keyboard.on('keydown-ENTER', () => this.primary?.());
+    this.input.keyboard.on('keydown-SPACE', () => this.primary?.());
+    this.input.keyboard.on('keydown-M', () => sfx.setMuted(!sfx.isMuted()));
+    this.input.on('pointerdown', () => sfx.unlockAudio());
+    onResize(this, () => this.build());
+    this.build();
+  }
+
+  newDemo() {
+    this.race = createRace(makeRng((Math.random() * 1e9) | 0), this.cfg, { raceIndex: 2, levels: { engine: 2, aero: 1, battery: 0, tank: 0 }, tires: ['soft', 'medium'] });
+    this.race.t = 0; this.acc = 0;
+  }
+
+  build() {
+    // accueil : le circuit prend toute la place laissée par le titre et les boutons
+    const contentH = (G.season ? 290 : 230);
+    buildStage(this, this.race, 'tv', (L) => { if (L.portrait) { L.track.h = L.h - L.m * 2 - contentH * L.u; L.strip.y = L.track.y + L.track.h + 14 * L.u; } });
+    const L = this.L, u = L.u, layer = (this.ui = new Layer());
+    const R = L.portrait ? { x: L.strip.x, y: L.strip.y, w: L.strip.w, h: L.h - L.strip.y - L.m } : { x: L.strip.x, y: L.m, w: L.strip.w, h: L.h - 2 * L.m };
+    const s = G.season;
+    // titre
+    const g = layer.add(this.add.graphics().setDepth(20));
+    g.fillStyle(TEAMS[PLAYER].color, 1).fillRoundedRect(R.x, R.y + 8 * u, 6 * u, 46 * u, 3 * u);
+    layer.add(text(this, R.x + 16 * u, R.y + 2 * u, 'Équipier', 46, UI.inkCss).setDepth(21));
+    const tag = layer.add(text(this, R.x + 16 * u, R.y + 60 * u, 'Deux voitures qui roulent seules. Toi, tu donnes les ordres, tu gères les pneus et l’énergie.', 15, '#3a3a3c').setDepth(21).setWordWrapWidth(R.w - 16 * u).setLineSpacing(2));
+    // boutons
+    const list = [];
+    if (s) {
+      const done = seasonOver(s);
+      list.push({ label: done ? `Saison ${s.year} : le bilan` : `Continuer · saison ${s.year}, course ${s.raceIndex + 1}/${this.cfg.RACES}`, kind: 'primary', color: TEAMS[PLAYER].color, onTap: () => this.scene.start(done ? 'seasonEnd' : 'garage') });
+    }
+    list.push({ label: 'Nouvelle saison', kind: s ? 'tint' : 'primary', color: s ? UI.blue : TEAMS[PLAYER].color, onTap: () => this.newSeason() });
+    let y = tag.y + tag.height + 16 * u;
+    const bh = 50 * u;
+    this.btns = list.map((b, i) => {
+      const btn = button(this, layer, { x: R.x, y: y + i * (bh + 10 * u), w: R.w, h: bh, ...b, depth: 22 });
+      if (i === 0) this.primary = () => btn.tap();
+      return btn;
+    });
+    y += list.length * (bh + 10 * u) + 4 * u;
+    layer.add(text(this, R.x, y + 14 * u, `Record ${store.loadBest()} pts · ${store.loadTitles()} titre${store.loadTitles() > 1 ? 's' : ''} · v${VERSION}`, 13, UI.softCss, [0, 0.5]).setDepth(21));
+    const snd = iconButton(this, layer, R.x + R.w - 18 * u, y + 14 * u, 17 * u, ICONS.sound(sfx.isMuted), () => { sfx.setMuted(!sfx.isMuted()); snd.redraw(); });
+  }
+
+  newSeason() {
+    sfx.unlockAudio();
+    if (G.season && this.time.now > this.confirmUntil) { // une saison est en cours : on confirme
+      this.confirmUntil = this.time.now + 3000;
+      this.btns[this.btns.length - 1].set({ label: 'Effacer la saison en cours ? Toucher encore', color: UI.red });
+      sfx.denySound();
+      return;
+    }
+    G.season = createSeason(this.cfg, Math.random);
+    saveGame();
+    this.scene.start('garage');
+  }
+
+  update(time, delta) {
+    const dt = Math.min(0.05, delta / 1000);
+    this.acc += dt;
+    while (this.acc >= SUB) {
+      this.acc -= SUB;
+      step(this.race, SUB);
+      if (this.race.over) { this.newDemo(); this.view.setRace(this.race); }
+    }
+    this.view.update(time);
+    this.director.update(dt, this.view, this.race, this.juice.shake, true);
+    this.juice.update(dt);
+  }
+}

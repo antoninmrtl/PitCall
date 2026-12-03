@@ -68,3 +68,24 @@ export function drawTrack(g, box, fit, track, u) {
     g.fillStyle((i + j) % 2 ? 0x1c1c1e : 0xffffff, 1).fillRect(cx - sq / 2, cy - sq / 2, sq, sq);
   }
 }
+
+/** Voie des stands le long de la ligne droite de départ, garages des trois écuries. */
+export const PIT_OFFSET = 1.3; // centre de la voie, en largeurs de piste depuis le centre de la piste
+export function drawPitLane(g, fit, track, cfg, u, posAt) {
+  const W = fit.width, at = (m, off) => {
+    const p = posAt(track, (((m % cfg.LAP) + cfg.LAP) % cfg.LAP) / cfg.LAP), q = fit.map(p.x, p.y);
+    return { x: q.x + p.nx * off * W, y: q.y + p.ny * off * W, nx: p.nx, ny: p.ny, a: p.angle };
+  };
+  const from = -cfg.PIT_IN, to = cfg.PIT_OUT, N = 40;
+  const offAt = (m) => { const k = Math.min(1, (m - from) / 14, (to - m) / 14); return 0.5 + (PIT_OFFSET - 0.5) * Math.max(0, k); };
+  for (let i = 0; i <= N; i++) { const m = from + ((to - from) * i) / N, p = at(m, offAt(m)); g.fillStyle(EDGE, 1).fillCircle(p.x, p.y, W * 0.36 + 1.5 * u); }
+  for (let i = 0; i <= N; i++) { const m = from + ((to - from) * i) / N, p = at(m, offAt(m)); g.fillStyle(0x5a5f69, 1).fillCircle(p.x, p.y, W * 0.36); }
+  // garages : un rectangle par écurie, côté intérieur
+  TEAMS.forEach((t, i) => {
+    const p = at((i - 1) * cfg.BOX_GAP, PIT_OFFSET + 0.62), bw = W * 0.5, bh = cfg.BOX_GAP * 0.8 * (fit.s * 3.22 / cfg.LAP);
+    const c = Math.cos(p.a), s = Math.sin(p.a), hx = bh / 2, hy = bw / 2;
+    const pts = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]].map(([a, b]) => ({ x: p.x + a * c - b * s, y: p.y + a * s + b * c }));
+    g.fillStyle(t.color, 0.9).fillPoints(pts, true);
+    g.lineStyle(1 * u, 0xffffff, 0.8).strokePoints(pts, true, true);
+  });
+}

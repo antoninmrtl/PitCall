@@ -6,6 +6,7 @@ export const CONFIG = {
   BASE_SPEED: 33,              // m/s de ton écurie au départ de la saison
   RIVAL_SPEED: [33.2, 33.38],   // m/s des deux écuries rivales à la 1re course
   RIVAL_GROWTH: 0.18,         // les rivales gagnent ça à chaque course de la saison
+  YEAR_GROWTH: 0.3,           // … et ça à chaque nouvelle saison (tu gardes une partie de ton garage)
   DRIVER_SPREAD: 0.36,         // écart de talent entre pilotes (m/s)
   NOISE: 0.018,                // forme du moment : ±1,8 % qui varie doucement
   GRID_GAP: 9,                 // mètres entre deux places sur la grille

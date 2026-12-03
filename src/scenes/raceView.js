@@ -3,7 +3,7 @@
 // qui se résorbe en ~1 s ; la voiture qui double se déporte et remonte à côté, celle doublée s'écarte.
 import { posAt } from '../core/track.js';
 import { PLAYER } from '../core/race.js';
-import { drawTrack, makeCarTextures, TEAMS, UI } from './art.js';
+import { drawTrack, drawPitLane, PIT_OFFSET, makeCarTextures, TEAMS, UI } from './art.js';
 import { fitTrack } from './layout.js';
 import { text } from './ui.js';
 
@@ -17,7 +17,9 @@ export class RaceView {
     this.fit = fitTrack(L.track, track.bounds, u);
     scene.inTrack = true; // tout ce qui suit est filmé par la caméra du circuit
     makeCarTextures(scene, u * HI);
-    drawTrack(scene.add.graphics().setDepth(0), L.track, this.fit, track, u);
+    const tg = scene.add.graphics().setDepth(0);
+    drawTrack(tg, L.track, this.fit, track, u);
+    drawPitLane(tg, this.fit, track, scene.cfg, u, posAt);
     this.fx = scene.add.graphics().setDepth(4);   // traînées, boucliers, halos
     this.tagG = scene.add.graphics().setDepth(7);
     scene.inTrack = false;
@@ -67,8 +69,8 @@ export class RaceView {
       if (Math.abs(jump) > 0.8) sp.lag += jump;
       sp.prevS = c.s;
       sp.lag *= Math.exp(-dt * 2.6);
-      const target = sp.lag > 0.6 || c.pass > 0.5 ? 1 : r.t < sp.dodgeUntil ? -0.8 : 0;
-      sp.vl += (target - sp.vl) * Math.min(1, dt * 5);
+      const target = c.pit ? (PIT_OFFSET + 0.05) / 0.32 : sp.lag > 0.6 || c.pass > 0.5 ? 1 : r.t < sp.dodgeUntil ? -0.8 : c.out ? -3.2 : 0;
+      sp.vl += (target - sp.vl) * Math.min(1, dt * (c.pit ? 3 : 5));
     }
     for (const c of r.cars) {
       const sp = this.sprites[c.id], p = this.carPos(c);
@@ -90,6 +92,14 @@ export class RaceView {
         this.fx.lineStyle(3 * u, 0x5ac8fa, 0.9).beginPath().arc(p.x, p.y, rad, a - 1.1, a + 1.1).strokePath();
         this.fx.lineStyle(7 * u, 0x5ac8fa, 0.2).beginPath().arc(p.x, p.y, rad, a - 1.1, a + 1.1).strokePath();
       }
+      if (c.pit?.phase === 'stop') { // l'équipe du stand autour de la voiture
+        const L2 = this.carLen * 0.62;
+        for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const wob = Math.sin(time / 60 + a * 2 + b) * 1.2 * u, x = p.x + dx * a * L2 * 0.5 - dy * b * L2 + wob, y = p.y + dy * a * L2 * 0.5 + dx * b * L2;
+          this.fx.fillStyle(0x1c1c1e, 1).fillCircle(x, y, 2.6 * u); this.fx.fillStyle(TEAMS[c.team].color, 1).fillCircle(x, y, 1.6 * u);
+        }
+      }
+      if (c.out && Math.random() < 0.3) juice.puff(p.x, p.y);
       if (sp.tag) { // étiquette A / B sur une pastille orange
         const k = 1 / (this.scene.director?.zoom || 1), tx = p.x, ty = p.y - this.carLen * 0.7 - 7 * u * k;
         this.tagG.fillStyle(TEAMS[PLAYER].dark, 1).fillCircle(tx, ty, 8 * u * k);

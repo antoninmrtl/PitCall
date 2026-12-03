@@ -1,5 +1,11 @@
 // Point d'entrée : attend la police locale, puis crée le jeu Phaser (chargé par lib/phaser.min.js).
-import { GameScene } from './scenes/GameScene.js';
+// Un écran = une scène : accueil, garage, course, podium, classements, bilan de saison.
+import { TitleScene } from './screens/TitleScene.js';
+import { GarageScene } from './screens/GarageScene.js';
+import { RaceScene } from './screens/RaceScene.js';
+import { PodiumScene } from './screens/PodiumScene.js';
+import { StandingsScene } from './screens/StandingsScene.js';
+import { SeasonEndScene } from './screens/SeasonEndScene.js';
 import { DPR } from './platform/screen.js';
 
 const parent = document.getElementById('game');
@@ -11,7 +17,7 @@ async function boot() {
   const game = new Phaser.Game({
     type: Phaser.AUTO, parent, transparent: true, banner: false,
     scale: { mode: Phaser.Scale.NONE, width: w, height: h, zoom: 1 / DPR },
-    scene: [GameScene],
+    scene: [TitleScene, GarageScene, RaceScene, PodiumScene, StandingsScene, SeasonEndScene],
   });
   window.__equipier = game; // pour les vérifications (console)
   let pending = 0;
