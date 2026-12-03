@@ -1,66 +1,72 @@
 // Simulation avant le rendu : des saisons entières, stratégies paresseuses contre stratégies réfléchies.
 // Lancer : node tools/simulate.js [nombre de saisons]
 import { CONFIG, UPGRADES } from '../src/core/config.js';
-import { createRace, step, order, standings, PLAYER } from '../src/core/race.js';
+import { createRace, step, order, standings, PLAYER, requestPit, running } from '../src/core/race.js';
 import { createSeason, endRace, buyUpgrade, upgradeCost, championshipRank } from '../src/core/season.js';
 
 function makeRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const DT = 1 / 30, REACT = 0.3;
-const mine = (r) => r.cars.filter((c) => c.team === PLAYER && !c.finished);
+const mine = (r) => r.cars.filter((c) => c.team === PLAYER && running(c) && !c.pit);
+const cool = (r) => mine(r).filter((c) => c.heat < 0.62);
+// arrêt quand la gomme est presque finie, s'il reste au moins un tour
+const pitWhenWorn = (r, tire, at = 0.1) => { for (const c of mine(r)) if (!c.pits && !c.pitReq && c.tread < at && r.total - c.s > r.cfg.LAP) requestPit(r, c.id, tire); };
 
 const strategies = {
-  'Ne rien faire': () => {},
-  'Attaque A dès que possible': (r) => order(r, mine(r)[0]?.id, 'attack'),
-  'Alterner A et B': (r) => { const m = mine(r); if (m.length) order(r, m[Math.floor(r.t / 4) % m.length].id, 'attack'); },
-  'Attaque au contact': (r) => attackAtContact(r),
-  'Stratège (attaque + défense)': (r) => {
-    const ranked = standings(r);
-    // lit l'énergie des rivales : attaque surtout celle qui ne peut plus se défendre
-    const weak = (a) => r.energy[a.team] < CONFIG.DEFEND_COST;
-    for (const c of mine(r)) { const a = ranked[ranked.indexOf(c) - 1]; if (a && a.team !== PLAYER && weak(a) && a.s - c.s < CONFIG.MIN_GAP + 6) { order(r, c.id, 'attack'); return; } }
-    // défense : un rival collé derrière moi vient d'attaquer → je bloque
-    for (const c of mine(r)) {
-      const i = ranked.indexOf(c), behind = ranked[i + 1], mate = ranked.find((m) => m.team === PLAYER && m.id !== c.id);
-      if (behind && behind.team !== PLAYER && c.s - behind.s < CONFIG.MIN_GAP + 4 && r.t < behind.attackUntil) { order(r, c.id, 'defend'); return; } // on m'attaque : je bloque
-    }
-    attackAtContact(r);
-    // énergie presque pleine : ne pas la gaspiller, rapprocher la voiture la plus proche d'un rival
-    if (r.energy[PLAYER] > r.energyMax[PLAYER] - 15) {
-      const m = mine(r).map((c) => ({ c, a: ranked[ranked.indexOf(c) - 1] })).filter((x) => x.a && x.a.team !== PLAYER).sort((x, y) => (x.a.s - x.c.s) - (y.a.s - y.c.s))[0];
-      if (m) order(r, m.c.id, 'attack');
-    }
-  },
+  'Ne rien faire (médium)': { tires: ['medium', 'medium'], play: () => {} },
+  'Ne rien faire (dure)': { tires: ['hard', 'hard'], play: () => {} },
+  'Rien sauf 1 arrêt (tendre)': { tires: ['soft', 'soft'], play: (r) => pitWhenWorn(r, 'medium', 0.2) },
+  'Contact + 1 arrêt (tendre)': { tires: ['soft', 'soft'], play: (r) => { pitWhenWorn(r, 'medium', 0.2); attackAtContact(r, cool(r)); } },
+  'Attaque A en boucle': { tires: ['medium', 'medium'], play: (r) => order(r, mine(r)[0]?.id, 'attack') },
+  'Attaque au contact': { tires: ['medium', 'medium'], play: (r) => attackAtContact(r, mine(r)) },
+  'Contact + moteur surveillé': { tires: ['medium', 'medium'], play: (r) => { attackAtContact(r, cool(r)); ecoIfHot(r); } },
+  'Stratège (tendre + 1 arrêt)': { tires: ['soft', 'soft'], play: (r) => { pitWhenWorn(r, 'medium', 0.2); smart(r); } },
+  'Stratège (médium + 1 arrêt)': { tires: ['medium', 'medium'], play: (r) => { pitWhenWorn(r, 'soft', 0.2); smart(r); } },
+  'Stratège (dure, sans arrêt)': { tires: ['hard', 'hard'], play: (r) => smart(r) },
 };
 
-function attackAtContact(r) {
+function ecoIfHot(r) { for (const c of mine(r)) if (c.heat > 0.62 && r.t >= c.readyAt) { order(r, c.id, 'eco'); return; } }
+
+function smart(r) {
+  const ranked = standings(r), weak = (a) => r.energy[a.team] < CONFIG.DEFEND_COST;
+  for (const c of cool(r)) { const a = ranked[ranked.indexOf(c) - 1]; if (a && a.team !== PLAYER && !a.pit && weak(a) && a.s - c.s < CONFIG.MIN_GAP + 6) { order(r, c.id, 'attack'); return; } }
+  for (const c of mine(r)) {
+    const behind = ranked[ranked.indexOf(c) + 1];
+    if (behind && behind.team !== PLAYER && c.s - behind.s < CONFIG.MIN_GAP + 4 && r.t < behind.attackUntil) { order(r, c.id, 'defend'); return; }
+  }
+  attackAtContact(r, cool(r));
+  ecoIfHot(r);
+}
+
+function attackAtContact(r, cars) {
   const ranked = standings(r);
   // la voiture la mieux placée pour doubler un rival tout de suite
-  const cands = mine(r).filter((c) => { const a = ranked[ranked.indexOf(c) - 1]; return a && a.team !== PLAYER && a.s - c.s < CONFIG.MIN_GAP + 6 && r.t >= a.defendUntil; });
+  const cands = cars.filter((c) => { const a = ranked[ranked.indexOf(c) - 1]; return a && a.team !== PLAYER && a.s - c.s < CONFIG.MIN_GAP + 6 && r.t >= a.defendUntil; });
   cands.sort((a, b) => a.rank - b.rank);
   if (cands[0]) order(r, cands[0].id, 'attack');
 }
 
 function playSeason(name, seed) {
   const rng = makeRng(seed), season = createSeason(CONFIG);
-  let racePts = 0;
+  let racePts = 0, broken = 0, pits = 0;
   for (let k = 0; k < CONFIG.RACES; k++) {
-    const r = createRace(rng, CONFIG, { raceIndex: season.raceIndex, levels: season.levels });
+    const r = createRace(rng, CONFIG, { raceIndex: season.raceIndex, levels: season.levels, tires: strategies[name].tires });
     let next = 0;
-    while (!r.over && r.t < 300) { if (r.t >= next) { strategies[name](r); next = r.t + REACT; } step(r, DT); }
+    while (!r.over && r.t < 300) { if (r.t >= next) { strategies[name].play(r); next = r.t + REACT; } step(r, DT); }
     racePts += endRace(season, r).pts[PLAYER];
+    broken += r.cars.filter((c) => c.team === PLAYER && c.out).length; pits += r.cars.filter((c) => c.team === PLAYER).reduce((a, c) => a + c.pits, 0);
     // garage : achète le moins cher d'abord (même règle pour toutes les stratégies)
     for (;;) { const key = Object.keys(UPGRADES).sort((a, b) => upgradeCost(season, a) - upgradeCost(season, b))[0]; if (!buyUpgrade(season, key)) break; }
   }
-  return { pts: racePts, rank: championshipRank(season), time: 0 };
+  return { pts: racePts, rank: championshipRank(season), broken, pits };
 }
 
 const N = Number(process.argv[2]) || 200;
 console.log(`${N} saisons de ${CONFIG.RACES} courses par stratégie\n`);
-console.log('Stratégie                        | Points/saison | Titres | Place moy.');
+console.log('Stratégie                        | Points/saison | Titres | Place moy. | Casses/saison | Arrêts/saison');
 for (const name of Object.keys(strategies)) {
   const res = Array.from({ length: N }, (_, i) => playSeason(name, 7000 + i));
   const avg = (f) => res.reduce((s, x) => s + f(x), 0) / N;
-  console.log(`${name.padEnd(32)} | ${avg((x) => x.pts).toFixed(1).padStart(13)} | ${(avg((x) => (x.rank === 1 ? 1 : 0)) * 100).toFixed(0).padStart(5)} % | ${avg((x) => x.rank).toFixed(2)}`);
+  console.log(`${name.padEnd(32)} | ${avg((x) => x.pts).toFixed(1).padStart(13)} | ${(avg((x) => (x.rank === 1 ? 1 : 0)) * 100).toFixed(0).padStart(5)} % | ${avg((x) => x.rank).toFixed(2).padStart(10)} | ${avg((x) => x.broken).toFixed(2).padStart(13)} | ${avg((x) => x.pits).toFixed(1)}`);
 }
 // durée d'une course
 const r = createRace(makeRng(1), CONFIG, { raceIndex: 0, levels: { engine: 0, aero: 0, battery: 0, tank: 0 } });

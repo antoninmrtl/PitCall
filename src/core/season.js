@@ -3,7 +3,7 @@ import { UPGRADES } from './config.js';
 import { teamPoints, PLAYER } from './race.js';
 
 export function createSeason(cfg) {
-  return { cfg, raceIndex: 0, points: new Array(cfg.TEAMS).fill(0), money: 0, levels: { engine: 0, aero: 0, battery: 0, tank: 0 }, history: [] };
+  return { cfg, raceIndex: 0, points: new Array(cfg.TEAMS).fill(0), money: 0, levels: { engine: 0, aero: 0, battery: 0, tank: 0 }, tires: ['medium', 'medium'], history: [] };
 }
 
 /** Enregistre la fin d'une course ; renvoie { pts, money, places } du joueur. */
