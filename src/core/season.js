@@ -14,6 +14,7 @@ export function createSeason(cfg, rng = Math.random, career = null) {
     levels: career ? { ...career.levels } : { engine: 0, aero: 0, battery: 0, tank: 0 },
     talent: Array.from({ length: cfg.TEAMS * cfg.PER_TEAM }, (_, i) => (rng() * 2 - 1) * cfg.DRIVER_SPREAD + (career?.talentBonus?.[i] || 0)),
     tires: ['medium', 'medium'], history: [], sponsor: null, past: career ? career.past : [],
+    talentBonus: career?.talentBonus ? [...career.talentBonus] : new Array(cfg.TEAMS * cfg.PER_TEAM).fill(0), // stages de pilotage cumulés
   };
 }
 
@@ -71,6 +72,7 @@ export const championshipRank = (season) => 1 + season.points.filter((p, i) => i
 /** Classement des pilotes : [{ id, pts }] du premier au dernier. */
 export const driverStandings = (season) => season.driverPts.map((pts, id) => ({ id, pts })).sort((a, b) => b.pts - a.pts);
 
+const CARRY = 0.6, STAGE = 0.25, BIG_SPONSOR = 150; // part du garage gardée de base ; talent gagné par stage (cumulatif) ; argent du gros sponsor
 // ---- intersaison : on garde une partie du garage et on choisit un renfort ----
 export const OFFSEASON = [
   { id: 'driver', name: 'Stage de pilotage', desc: 'Tes deux pilotes gagnent en talent (+0,25 m/s)' },
@@ -81,9 +83,9 @@ export const OFFSEASON = [
 /** Prépare la carrière pour la saison suivante (choice = id d'OFFSEASON). */
 export function nextCareer(season, choice) {
   const rank = championshipRank(season);
-  const keep = choice === 'rnd' ? 1 : 0.5;
+  const keep = choice === 'rnd' ? 1 : CARRY;
   const levels = Object.fromEntries(Object.entries(season.levels).map(([k, v]) => [k, Math.floor(v * keep)]));
-  const talentBonus = season.talent.map((_, i) => (choice === 'driver' && i < 2 ? 0.25 : 0));
+  const talentBonus = season.talent.map((_, i) => (season.talentBonus?.[i] || 0) + (choice === 'driver' && i < 2 ? STAGE : 0));
   return {
     year: season.year, levels, talentBonus,
     money: Math.floor(season.money * 0.5) + (choice === 'sponsor' ? 150 : 0) + [120, 70, 40][rank - 1],

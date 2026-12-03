@@ -30,7 +30,8 @@ export function createRace(rng, cfg, setup) {
         base: teamSpeed[team] + (setup.talent ? setup.talent[cars.length] : (rng() * 2 - 1) * cfg.DRIVER_SPREAD),
         s: 0, v: 0, form: 0, pass: 0, finished: 0, rank: 0, out: false,
         attackUntil: 0, defendUntil: 0, ecoUntil: 0, readyAt: 0, passes: 0, lane: 0, duel: null,
-        tire: team === PLAYER ? (setup.tires?.[k] || 'medium') : plan.start, tread: 1, heat: 0,
+        tire: team === PLAYER ? (setup.tires?.[k] || 'medium') : plan.start, tread: 1, heat: 0, temp: 0.45,
+        react: team === PLAYER ? (setup.react ?? 0.45) : 0.15 + rng() * 0.35, launch: 1, // départ : temps de réaction (s) et qualité de l'envol
         pitReq: null, pit: null, pits: 0, plan,
       });
     }
@@ -41,7 +42,7 @@ export function createRace(rng, cfg, setup) {
   const grid = [order[0], order[1], ...shuffle(order.slice(2), rng)];
   grid.forEach((c, i) => { c.s = -i * cfg.GRID_GAP; });
   return {
-    cfg, rng, t: 0, cars, over: false, finishOrder: [],
+    cfg, rng, t: 0, cars, over: false, finishOrder: [], scCar: { m: SC_PARK, v: 0, state: 'park' },
     energy: [cfg.ENERGY_START, cfg.ENERGY_START, cfg.ENERGY_START],
     energyMax: [cfg.ENERGY_MAX + UPGRADES.tank.per * lv.tank, cfg.ENERGY_MAX, cfg.ENERGY_MAX],
     regen: [cfg.ENERGY_REGEN * (1 + UPGRADES.battery.per * lv.battery) + cfg.TANK_REGEN * lv.tank, cfg.ENERGY_REGEN, cfg.ENERGY_REGEN], // le réservoir aide aussi un peu à recharger
@@ -89,6 +90,47 @@ export const toPitEntry = (r, c) => mod(r.cfg.LAP - r.cfg.PIT_IN - c.s, r.cfg.LA
 /** Reste-t-il un passage aux stands avant l'arrivée ? */
 export const pitPossible = (r, c) => c.s + toPitEntry(r, c) + r.cfg.PIT_IN < r.total;
 
+/** Voiture de sécurité : garée dans la voie des stands (m = position sur le tour). Elle attend que le premier
+ *  approche de la sortie des stands, sort devant lui, mène le peloton, puis rentre se garer. */
+const SC_PARK = 20;
+const pmod = (r, m) => mod(m + r.cfg.LAP / 2, r.cfg.LAP) - r.cfg.LAP / 2; // autour de la ligne (négatif = avant)
+const scAhead = (r, c) => pmod(r, r.scCar.m - mod(c.s, r.cfg.LAP)); // > 0 : la voiture de sécurité est devant c
+function stepSafetyCar(r, dt) {
+  const cfg = r.cfg, LAP = cfg.LAP, S = r.scCar;
+  if (!S) return;
+  const lead = standings(r).find((c) => running(c) && !c.pit);
+  let tv = 0;
+  if (r.sc && lead) {
+    if (S.state !== 'lead') { S.state = 'lead'; S.inPit = true; S.lane = true; S.m = Math.min(S.m, cfg.PIT_OUT - 6); }
+    if (S.inPit) { // attend au bout de la voie des stands que le premier arrive
+      const toExit = pmod(r, cfg.PIT_OUT - mod(lead.s, LAP));
+      tv = toExit > 30 && toExit < 140 ? 26 : 0;
+      if (tv === 0 && S.v < 0.5) S.v = 0;
+      if (pmod(r, S.m) >= cfg.PIT_OUT - 6 && tv === 0) { S.m = cfg.PIT_OUT - 6; }
+      if (pmod(r, S.m) >= cfg.PIT_OUT) { S.inPit = false; S.lane = false; }
+    } else {
+      const d = scAhead(r, lead);
+      if (d > 0 && d < 30 && !r.sc.caught) r.sc.caught = r.t;
+      tv = d < 0 ? 60 : d > 18 ? lead.v * 0.45 : lead.base * 0.6;
+    }
+  } else if (S.state === 'lead' || S.state === 'home') { // s'en va devant puis rentre aux stands
+    S.state = 'home';
+    const p = pmod(r, S.m);
+    if (S.inPit || (p >= -cfg.PIT_IN && p < SC_PARK)) { S.lane = true; S.inPit = true; }
+    const toPark = mod(SC_PARK - S.m, LAP);
+    tv = S.inPit ? Math.min(22, Math.sqrt(2 * 10 * toPark) + 0.5) : 55;
+    if (S.inPit && (toPark < 0.6 || toPark > LAP - 5)) { S.state = 'park'; S.m = SC_PARK; S.v = 0; tv = 0; }
+  }
+  if (S.state === 'park') { S.lane = true; S.inPit = true; }
+  S.v = Math.max(0, S.v + Math.max(-20 * dt, Math.min(12 * dt, tv - S.v)));
+  S.m = mod(S.m + S.v * dt, LAP);
+}
+
+const TIRE_WARM = { soft: 0.11, medium: 0.07, hard: 0.045 }; // vitesse de chauffe (par s)
+
+/** Règle le départ des voitures d'une écurie : réaction (s depuis l'extinction des feux) et envol (1 = normal). */
+export function setLaunch(r, team, react, launch = 1) { for (const c of r.cars) if (c.team === team) { c.react = react; c.launch = launch; } }
+
 /** Classement actuel (en tête d'abord ; abandons à la fin). */
 export const standings = (r) => [...r.cars].sort((a, b) => {
   if (a.out !== b.out) return a.out ? 1 : -1;
@@ -102,7 +144,13 @@ export function step(r, dt) {
   if (r.over) return [];
   const { cfg, rng } = r, ev = [];
   r.t += dt;
-  if (r.sc && r.t >= r.sc.until) { r.sc = null; ev.push({ type: 'scEnd' }); }
+  // fin de neutralisation : une fois le peloton regroupé derrière la voiture de sécurité (ou trop longtemps)
+  if (r.sc) {
+    const lead = standings(r).find((c) => running(c) && !c.pit);
+    const nearEnd = lead && r.total - lead.s < cfg.LAP * 0.6;
+    if (nearEnd || (r.t >= r.sc.until && ((r.sc.caught && r.t >= r.sc.caught + 4) || r.t >= r.sc.until + 18))) { r.sc = null; ev.push({ type: 'scEnd' }); }
+  }
+  stepSafetyCar(r, dt);
   for (let i = 0; i < cfg.TEAMS; i++) r.energy[i] = Math.min(r.energyMax[i], r.energy[i] + r.regen[i] * dt);
   for (const o of rivalOrders(r)) {
     if (o.kind === 'pit') { if (requestPit(r, o.car, o.tire)) ev.push({ type: 'pitReq', car: o.car, ai: true }); }
@@ -116,7 +164,11 @@ export function step(r, dt) {
     const c = onTrack[i], tire = TIRES[c.tire];
     const eco = r.t < c.ecoUntil, atk = r.t < c.attackUntil;
     c.form = clamp(c.form + (rng() * 2 - 1) * 0.6 * dt, -1, 1); // forme qui varie doucement
-    c.tread = Math.max(0, c.tread - (0.7 / tire.life) * dt * (atk ? cfg.ATTACK_WEAR : 1) * (eco ? cfg.ECO_WEAR : 1) * (TRAITS[c.id] === 'smooth' ? 0.85 : 1));
+    // température des pneus : la tendre chauffe vite, la dure lentement ; froids = peu d'adhérence, trop chauds = usure
+    const tT = r.sc ? 0.4 : atk ? 1.1 : eco ? 0.55 : 0.72;
+    c.temp += (tT - c.temp) * Math.min(1, (TIRE_WARM[c.tire] ?? 0.07) * dt * (tT > c.temp ? 1 : 0.6));
+    const hot = Math.max(0, c.temp - 0.85), cold = Math.max(0, 0.5 - c.temp);
+    c.tread = Math.max(0, c.tread - (0.7 / tire.life) * dt * (atk ? cfg.ATTACK_WEAR : 1) * (eco ? cfg.ECO_WEAR : 1) * (TRAITS[c.id] === 'smooth' ? 0.85 : 1) * (1 + hot * 4));
     c.heat = Math.max(0, c.heat - cfg.HEAT_DECAY * dt * (eco ? cfg.ECO_COOL : 1));
     if (eco) r.energy[c.team] = Math.min(r.energyMax[c.team], r.energy[c.team] + cfg.ECO_REGEN * dt);
     let k = 1 + c.form * cfg.NOISE + tire.grip;
@@ -130,8 +182,10 @@ export function step(r, dt) {
       incident(r, ev, false, 0.5); // une crevaison seule ne fait pas sortir la voiture de sécurité
     }
     if (c.puncture) k -= cfg.PUNCTURE_SLOW ?? 0.4;
+    const tempLoss = Math.max(0, 0.5 - c.temp) * 0.1 + Math.max(0, c.temp - 0.85) * 0.25;
+    k -= tempLoss;
     // adhérence : compte surtout en virage (gomme, usure, crevaison)
-    c.grip = tire.grip - (c.tread < cfg.WORN ? ((cfg.WORN - c.tread) / cfg.WORN) * cfg.WORN_MALUS : 0) - (c.puncture ? 0.15 : 0);
+    c.grip = tire.grip - (c.tread < cfg.WORN ? ((cfg.WORN - c.tread) / cfg.WORN) * cfg.WORN_MALUS : 0) - (c.puncture ? 0.15 : 0) - tempLoss;
     const ahead = onTrack[i - 1];
     c.ahead = ahead || null;
     if (ahead && ahead.s - c.s < cfg.SLIP_RANGE) k += cfg.SLIP_BONUS;
@@ -149,19 +203,22 @@ export function step(r, dt) {
       incident(r, ev, true);
     }
   }
-  const start = Math.min(1, Math.max(0, r.t / 2)); // départ : on accélère en 2 s
   for (const c of r.cars) {
     if (c.out) { c.v = Math.max(0, c.v - 14 * dt); c.s += c.v * dt; continue; }
     if (c.finished) { c.v += (c.base * 0.5 - c.v) * Math.min(1, dt * 0.8); c.s += c.v * dt; continue; } // tour de décélération
     if (c.pit) { stepPit(r, c, dt, ev); continue; }
     if (!c.want) continue;
     // profil du circuit (freinage avant les virages, accélération en sortie) ; on freine plus fort qu'on accélère
+    const start = Math.min(1, Math.max(0, ((r.t - (c.react ?? 0)) / 2) * (c.launch ?? 1))); // départ : on accélère en ~2 s après sa réaction
     const pf = pfAt(r, c.s);
     let target = c.want * start * (pf < 1 ? pf * (1 + (c.grip || 0) * (1 - pf) * 2) : pf);
     // on suit la voiture de devant en douceur (on lève le pied avant d'être collé)
     const a = c.ahead;
     if (c.duel != null) target *= 1.07; // côte à côte : il pousse pour passer
     else if (a && pf < 0.92 && a.s - c.s < 14) target *= 0.985; // air sale : collé derrière, on perd de l'appui en virage
+    // personne ne double la voiture de sécurité : on reste derrière elle
+    const S = r.scCar;
+    if (r.sc && S && S.state === 'lead' && !S.inPit) { const d = scAhead(r, c); if (d > 0 && d < 45) target = Math.min(target, S.v + (d - cfg.MIN_GAP * 1.6) * 1.2); }
     if (a && !a.pit && running(a) && start >= 1 && c.duel !== a.id && a.duel !== c.id) { const gap = a.s - c.s; if (gap < cfg.MIN_GAP + 8) target = Math.min(target, a.v + (gap - cfg.MIN_GAP + 0.6) * 1.3); }
     c.v = start < 1 ? target : Math.max(0, c.v + Math.max(-20 * dt, Math.min(12 * dt * (1.3 - c.v / (c.base * 1.6)), target - c.v)));
     c.s += c.v * dt;
@@ -262,7 +319,7 @@ function stepPit(r, c, dt, ev) {
   } else if (p.phase === 'stop') {
     c.v = 0;
     if (r.t >= p.until) {
-      c.tire = p.compound; c.tread = 1; c.heat = Math.max(0, c.heat - cfg.PIT_COOL); c.pits++;
+      c.tire = p.compound; c.tread = 1; c.temp = 0.2; c.heat = Math.max(0, c.heat - cfg.PIT_COOL); c.pits++;
       p.phase = 'out'; c.puncture = false; ev.push({ type: 'pitDone', car: c.id });
     }
   } else {

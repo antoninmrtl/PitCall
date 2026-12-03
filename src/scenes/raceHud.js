@@ -26,6 +26,8 @@ export function carHint(r, c, ranked = standings(r)) {
   if (r.t < c.defendUntil) return { text: `Défense ${fr(c.defendUntil - r.t)} s`, color: DEF_CSS };
   if (c.heat >= cfg.HEAT_WARN) return { text: 'Moteur trop chaud !', color: UI.redCss, suggest: 'eco' };
   if (c.pitReq) return { text: 'Rentre au stand', color: '#5e5ce6' };
+  if (c.temp > 0.9) return { text: 'Pneus en surchauffe', color: UI.redCss, suggest: 'eco' };
+  if (c.temp < 0.35 && r.t > 3) return { text: 'Pneus froids', color: '#2e6bff' };
   if (c.tread < 0.15 && r.total - c.s > cfg.LAP * 0.3) return { text: 'Risque de crevaison', color: UI.redCss, suggest: 'pit' };
   if (c.tread < cfg.WORN && r.total - c.s > cfg.LAP * 0.6) return { text: 'Pneus usés : stand', color: UI.redCss, suggest: 'pit' };
   if (r.t < c.ecoUntil) return { text: `Économie ${fr(c.ecoUntil - r.t)} s`, color: '#1f8a3c' };

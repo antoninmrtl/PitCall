@@ -2,7 +2,7 @@
 // Lancer : node tools/simulate.js [nombre de saisons]
 import { CONFIG, UPGRADES, TIRES } from '../src/core/config.js';
 import { createRace, step, order, standings, PLAYER, requestPit, running } from '../src/core/race.js';
-import { createSeason, endRace, buyUpgrade, upgradeCost, championshipRank, raceSetup } from '../src/core/season.js';
+import { createSeason, endRace, buyUpgrade, upgradeCost, championshipRank, raceSetup, nextCareer } from '../src/core/season.js';
 
 function makeRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 // Essais rapides sans toucher config.js : CFG="ENERGY_REGEN=3,BASE_SPEED=33.2"  UPG="aero=0.5"  TIRE="soft.life=24"
@@ -81,3 +81,29 @@ for (const name of Object.keys(strategies).filter((n) => !process.env.S || proce
 const r = createRace(makeRng(1), CONFIG, { raceIndex: 0, levels: { engine: 0, aero: 0, battery: 0, tank: 0 } });
 while (!r.over) step(r, DT);
 console.log(`\nDurée d'une course : ${r.t.toFixed(0)} s`);
+
+// Intersaison : CAREER=1 node tools/simulate.js 40  → 4 saisons à la suite avec Stratège, pour chaque choix de l'intersaison
+if (process.env.CAREER) {
+  const strat = strategies['Stratège (tendre + 1 arrêt)'];
+  console.log('\nCarrière (Stratège, 4 saisons) : titres % par saison selon le choix d\'intersaison');
+  for (const choice of ['driver', 'sponsor', 'rnd']) {
+    const titles = [0, 0, 0, 0], pts = [0, 0, 0, 0];
+    for (let i = 0; i < N; i++) {
+      const rng = makeRng(9000 + i);
+      let career = null;
+      for (let y = 0; y < 4; y++) {
+        const season = createSeason(CONFIG, rng, career);
+        for (let k = 0; k < CONFIG.RACES; k++) {
+          const r = createRace(rng, CONFIG, { ...raceSetup(season), tires: strat.tires });
+          let next = 0;
+          while (!r.over && r.t < 300) { if (r.t >= next) { strat.play(r); next = r.t + REACT; } step(r, DT); }
+          pts[y] += endRace(season, r).pts[PLAYER];
+          for (;;) { const key = Object.keys(UPGRADES).sort((a, b) => upgradeCost(season, a) - upgradeCost(season, b))[0]; if (!buyUpgrade(season, key)) break; }
+        }
+        if (championshipRank(season) === 1) titles[y]++;
+        career = nextCareer(season, choice);
+      }
+    }
+    console.log(`${choice.padEnd(8)} | ${titles.map((t, y) => `S${y + 1}: ${(t / N * 100).toFixed(0).padStart(3)} % (${(pts[y] / N).toFixed(0)} pts)`).join(' | ')}`);
+  }
+}
