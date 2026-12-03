@@ -13,7 +13,9 @@ export class Juice {
     scene.inTrack = true; this.g = scene.add.graphics().setDepth(20); scene.inTrack = false;
   }
 
-  timeScale(now) { return now < this.stopUntil ? 0.05 : 1; }
+  timeScale(now) { return now < this.stopUntil ? 0.05 : now < (this.slowUntil || 0) ? 0.4 : 1; }
+  /** Court ralenti (dépassement d'une de tes voitures). */
+  slowmo(ms) { this.slowUntil = Math.max(this.slowUntil || 0, this.scene.game.loop.time + ms); }
 
   feedback(tier, x, y, colors) {
     const [trauma, stop, n] = TIERS[tier];

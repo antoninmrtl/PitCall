@@ -91,7 +91,7 @@ export class RaceView {
       const f = mod(mm, r.cfg.LAP) / r.cfg.LAP, p = posAt(this.track, f), q = this.fit.map(p.x, p.y);
       // trajectoire de course (extérieur, corde, extérieur), effacée quand la voiture se déporte
       const pl = sp.line, line = (this.lineAt(f) * pl.k + pl.amp * Math.sin(mm * 0.012 * pl.sp * 6 + pl.ph)) * Math.max(0, 1 - Math.abs(sp.vl));
-      let off = line + sp.vl * 0.27 - 0.05;
+      let off = line + sp.vl * 0.3 - 0.05;
       if (sp.pb > 0.001) { const pm = mod(mm + r.cfg.LAP / 2, r.cfg.LAP) - r.cfg.LAP / 2; off += (pitOff(pm, r.cfg) - off) * sp.pb; }
       off *= this.fit.width;
       return { x: q.x + p.nx * off, y: q.y + p.ny * off };
@@ -114,7 +114,7 @@ export class RaceView {
       sp.lag *= Math.exp(-dt * 2.6);
       sp.pb = (sp.pb || 0) + ((c.pit ? 1 : 0) - (sp.pb || 0)) * Math.min(1, dt * 4); // mélange vers la voie des stands
       const duelled = r.cars.some((o) => o.duel === c.id); // on se fait attaquer : on serre l'autre côté
-      const target = c.pit ? 0 : c.out ? -3.2 : c.finished ? -1.1 : c.pass > 0.7 || c.duel != null || r.t < (c.laneUntil || 0) ? 1 : duelled ? -0.6 : r.t < sp.dodgeUntil ? -0.4 : 0;
+      const target = c.pit ? 0 : c.out ? -3.2 : c.finished ? -1.1 : c.duel != null ? 1.2 : r.t < (c.laneUntil || 0) ? 0.8 : c.pass > 0.35 ? 0.3 + Math.min(0.4, c.pass / 10) : duelled ? -0.75 : r.t < sp.dodgeUntil ? -0.4 : 0;
       { const lim = dt * (c.out || c.pit ? 2.5 : 0.9); sp.vl += Math.max(-lim, Math.min(lim, (target - sp.vl) * Math.min(1, dt * 3))); } // déport progressif, vitesse latérale bornée
     }
     for (const c of r.cars) {
@@ -150,15 +150,21 @@ export class RaceView {
       sp.shadow.setPosition(p.x + 1.5 * u, p.y + 2 * u).setRotation(p.angle + Math.PI / 2 + tilt);
       if (!c.finished || c.v > 3) this.trail(c);
       const back = { x: p.x - dx * this.carLen * 0.55, y: p.y - dy * this.carLen * 0.55 };
+      const ah = c.ahead, prof = r.profile;
+      if (ah && !ah.pit && !c.pit && !c.finished && !ah.finished && ah.s - c.s < 16 && ah.s - c.s > 4 && (!prof || prof[Math.floor((mod(c.s, r.cfg.LAP) / r.cfg.LAP) * prof.length) % prof.length] >= 1)) {
+        const as = this.sprites[ah.id], ax = Math.cos(as.angle), ay = Math.sin(as.angle), len = (ah.s - c.s) * this.ppm * 0.75;
+        for (const k of [-0.18, 0, 0.18]) {
+          const sx = as.x - ax * this.carLen * 0.5 - ay * this.carLen * k, sy = as.y - ay * this.carLen * 0.5 + ax * this.carLen * k, ph = (time / 90 + k * 7) % 1;
+          this.fx.lineStyle(1.2 * u, 0xffffff, 0.22).lineBetween(sx - ax * len * ph * 0.4, sy - ay * len * ph * 0.4, sx - ax * len * (ph * 0.4 + 0.45), sy - ay * len * (ph * 0.4 + 0.45));
+        }
+      }
       if (r.t < c.attackUntil && !c.finished) {
         juice.flame(back.x, back.y, -dx, -dy);
         if (Math.random() < 0.6) juice.flame(back.x, back.y, -dx, -dy);
-        this.fx.fillStyle(0xffb020, 0.25 + 0.1 * Math.sin(time / 60)).fillCircle(p.x, p.y, this.carLen * 0.75);
       }
       if (r.t < c.defendUntil && !c.finished) { // bouclier derrière la voiture : bloque celui qui suit
         const a = p.angle + Math.PI, rad = this.carLen * 0.85;
-        this.fx.lineStyle(3 * u, 0x5ac8fa, 0.9).beginPath().arc(p.x, p.y, rad, a - 1.1, a + 1.1).strokePath();
-        this.fx.lineStyle(7 * u, 0x5ac8fa, 0.2).beginPath().arc(p.x, p.y, rad, a - 1.1, a + 1.1).strokePath();
+        this.fx.lineStyle(1.5 * u, 0x5ac8fa, 0.55).beginPath().arc(p.x, p.y, rad, a - 0.7, a + 0.7).strokePath();
       }
       if (c.pit?.phase === 'stop') { // l'équipe du stand autour de la voiture
         const L2 = this.carLen * 0.62;

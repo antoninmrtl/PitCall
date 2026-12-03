@@ -221,6 +221,7 @@ export class RaceScene extends Phaser.Scene {
   onEvent(e) {
     const r = this.race, u = this.L.u, sp = (id) => this.view.sprites[id];
     const say = comment(e, r);
+    if (e.type === 'duel' && (r.cars[e.car].team === PLAYER || r.cars[e.over].team === PLAYER)) { this.juice.slowmo(650); this.director.punch = 0.08; } // ton pilote au contact : ralenti
     // une phrase à la fois : un événement de tes voitures passe devant le reste
     if (say && (say.mine || this.game.loop.time > (this.hud.sayUntil || 0) - 2000)) this.hud.say(say.text, say.mine);
     if (e.type === 'pass') {
