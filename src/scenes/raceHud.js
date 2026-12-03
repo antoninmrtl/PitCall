@@ -66,7 +66,7 @@ export class RaceHud {
     this.eVal = add(text(scene, P.x + 12 * u + this.eLabel.width + 20 * u, P.y + 6 * u, '', 16, UI.inkCss).setDepth(11));
     this.rivalT = [1, 2].map((t) => add(text(scene, 0, P.y + 9 * u, '', 13, TEAMS[t].css, [1, 0]).setDepth(11)));
     // cartes A et B côte à côte
-    const gap = 8 * u, cw = (P.w - gap) / 2, cy = P.y + eh + gap, chh = P.h - eh - gap;
+    const gap = 8 * u, cw = (P.w - gap) / 2, cy = P.y + eh + gap, chh = Math.min(P.h - eh - gap, 250 * u);
     this.cardArea = { x: P.x, y: cy, w: P.w, h: chh };
     this.cardG = add(scene.add.graphics().setDepth(9));
     this.cards = [0, 1].map((slot) => {

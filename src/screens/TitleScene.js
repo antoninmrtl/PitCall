@@ -42,7 +42,7 @@ export class TitleScene extends Phaser.Scene {
     const contentH = (G.season ? 290 : 230);
     buildStage(this, this.race, 'tv', (L) => { if (L.portrait) { L.track.h = L.h - L.m * 2 - contentH * L.u; L.strip.y = L.track.y + L.track.h + 14 * L.u; } });
     const L = this.L, u = L.u, layer = (this.ui = new Layer());
-    const R = L.portrait ? { x: L.strip.x, y: L.strip.y, w: L.strip.w, h: L.h - L.strip.y - L.m } : { x: L.strip.x, y: L.m, w: L.strip.w, h: L.h - 2 * L.m };
+    const R = L.portrait ? { x: L.strip.x, y: L.strip.y, w: L.strip.w, h: L.h - L.strip.y - L.m } : { x: L.strip.x, y: Math.max(L.m, (L.h - contentH * u) / 2), w: L.strip.w, h: L.h - 2 * L.m };
     const s = G.season;
     // titre
     const g = layer.add(this.add.graphics().setDepth(20));
