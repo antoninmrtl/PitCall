@@ -3,11 +3,13 @@
 import { PLAYER, standings, running, ORDER_COST } from '../core/race.js';
 import { TIRES } from '../core/config.js';
 import { TEAMS, UI } from './art.js';
-import { text, card, iconButton, ICONS, fr, place } from './ui.js';
+import { text, card, iconButton, ICONS, fr, place, slant, italic } from './ui.js';
 import { tireChip } from './blocks.js';
 import { isMuted, setMuted } from '../platform/audio.js';
 
 const ATK = TEAMS[PLAYER].color, DEF = 0x2ba3c4, ECO = 0x34a853, PIT = 0x5e5ce6;
+// setColor redessine le texte à chaque appel : on ne l'appelle que si la couleur change
+const setCol = (t, c) => { if (t._col !== c) { t._col = c; t.setColor(c); } };
 const ATK_CSS = '#d95a00', DEF_CSS = '#1d8aa8';
 
 /** Ce que vit une voiture du joueur en ce moment, et l'ordre conseillé. */
@@ -15,12 +17,15 @@ export function carHint(r, c, ranked = standings(r)) {
   const cfg = r.cfg, i = ranked.indexOf(c), ahead = ranked[i - 1], behind = ranked[i + 1];
   if (c.out) return { text: 'Casse moteur', color: UI.redCss };
   if (c.finished) return { text: `Arrivée : ${place(c.finished)}`, color: UI.inkCss };
+  if (c.puncture && !c.pit) return { text: c.pitReq ? 'Crevaison : au stand' : 'Crevaison !', color: UI.redCss };
   if (c.pit) return { text: c.pit.phase === 'stop' ? 'Arrêt au stand' : 'Voie des stands', color: '#5e5ce6' };
+  if (r.sc) return { text: 'Voiture de sécurité', color: '#b38600' };
   if (r.t < c.attackUntil) return { text: `Attaque ${fr(c.attackUntil - r.t)} s`, color: ATK_CSS };
   if (r.t < c.defendUntil) return { text: `Défense ${fr(c.defendUntil - r.t)} s`, color: DEF_CSS };
   if (c.heat >= cfg.HEAT_WARN) return { text: 'Moteur trop chaud !', color: UI.redCss, suggest: 'eco' };
   if (c.pitReq) return { text: 'Rentre au stand', color: '#5e5ce6' };
-  if (c.tread < 0.15 && r.total - c.s > cfg.LAP * 0.6) return { text: 'Pneus finis : stand', color: UI.redCss, suggest: 'pit' };
+  if (c.tread < 0.15 && r.total - c.s > cfg.LAP * 0.3) return { text: 'Risque de crevaison', color: UI.redCss, suggest: 'pit' };
+  if (c.tread < cfg.WORN && r.total - c.s > cfg.LAP * 0.6) return { text: 'Pneus usés : stand', color: UI.redCss, suggest: 'pit' };
   if (r.t < c.ecoUntil) return { text: `Économie ${fr(c.ecoUntil - r.t)} s`, color: '#1f8a3c' };
   if (behind && running(behind) && !behind.pit && behind.team !== PLAYER && r.t < behind.attackUntil && c.s - behind.s < cfg.MIN_GAP + 6)
     return { text: `${TEAMS[behind.team].name} t'attaque !`, color: UI.redCss, suggest: 'defend' };
@@ -44,10 +49,10 @@ const KINDS = [
 export class RaceHud {
   constructor(scene, layer) {
     const L = scene.L, u = L.u, P = L.panel, add = (o) => layer.add(o);
-    this.scene = scene; this.layer = layer; this.shakeUntil = 0; this.cardsOn = true;
+    this.scene = scene; this.layer = layer; this.shakeUntil = 0; this.hideSlot = null;
     // barre du haut : pastille d'infos + caméra + son + pause
     this.topG = add(scene.add.graphics().setDepth(29));
-    this.topT = add(text(scene, L.top.x + 12 * u, L.top.y + 18 * u, '', 14, UI.inkCss, [0, 0.5]).setDepth(30));
+    this.topT = add(italic(text(scene, L.top.x + 16 * u, L.top.y + 18 * u, '', 15, '#ffffff', [0, 0.5])).setDepth(30));
     const by = L.top.y + 18 * u, bx = L.top.x + L.top.w - 18 * u;
     iconButton(scene, layer, bx, by, 17 * u, ICONS.pause, () => scene.pause());
     const snd = iconButton(scene, layer, bx - 42 * u, by, 17 * u, ICONS.sound(isMuted), () => { setMuted(!isMuted()); snd.redraw(); });
@@ -55,7 +60,7 @@ export class RaceHud {
     this.topMaxW = L.top.w - 120 * u;
     // classement
     this.stripG = add(scene.add.graphics().setDepth(10));
-    this.chips = [0, 1, 2, 3, 4, 5].map(() => ({ x: null, t: add(text(scene, 0, 0, '', 14, '#fff', [0.5, 0.5]).setDepth(11)) }));
+    this.chips = [0, 1, 2, 3, 4, 5].map(() => ({ x: null, t: add(italic(text(scene, 0, 0, '', 15, '#fff', [0.5, 0.5])).setDepth(11)) }));
     // énergie
     this.static = add(scene.add.graphics().setDepth(9));
     this.dyn = add(scene.add.graphics().setDepth(10));
@@ -77,16 +82,16 @@ export class RaceHud {
       o(text(scene, x + pad + 13 * u, cy + pad + 14 * u, slot ? 'B' : 'A', 16, '#fff', [0.5, 0.5]).setDepth(11));
       const C = {
         x, y: cy, w: cw, h: chh, pad, objs,
-        place: o(text(scene, x + cw - pad, cy + pad + 14 * u, '', 24, UI.inkCss, [1, 0.5]).setDepth(11)),
+        place: o(italic(text(scene, x + cw - pad, cy + pad + 14 * u, '', 26, UI.inkCss, [1, 0.5])).setDepth(11)),
         gaugeY: cy + pad + 38 * u,
         hint: o(text(scene, x + pad, cy + pad + 50 * u, '', 13, UI.softCss).setDepth(11)),
       };
-      const bh = Math.min(46 * u, (chh - (pad + 72 * u) - pad - 6 * u) / 2), bw = (cw - 2 * pad - 6 * u) / 2;
+      const bh = Math.min(60 * u, (chh - (pad + 72 * u) - pad - 6 * u) / 2), bw = (cw - 2 * pad - 6 * u) / 2;
       const by0 = cy + chh - pad - 2 * bh - 6 * u;
       C.btns = KINDS.map(([kind, label, color], k) => {
         const b = { kind, color, cost: ORDER_COST(scene.cfg, kind, { id: slot }), x: x + pad + (k % 2) * (bw + 6 * u), y: by0 + Math.floor(k / 2) * (bh + 6 * u), w: bw, h: bh };
         const two = b.cost > 0;
-        b.label = o(text(scene, b.x + bw / 2, b.y + bh / 2 - (two ? 7 * u : 0), label, 15, '#fff', [0.5, 0.5]).setDepth(12));
+        b.label = o(italic(text(scene, b.x + bw / 2, b.y + bh / 2 - (two ? 7 * u : 0), label, 16, '#fff', [0.5, 0.5])).setDepth(12));
         b.costT = two ? o(text(scene, b.x + bw / 2 + 5 * u, b.y + bh / 2 + 10 * u, String(b.cost), 11, '#fff', [0.5, 0.5]).setDepth(12)) : null;
         o(scene.add.zone(b.x + bw / 2, b.y + bh / 2, bw, bh).setInteractive().setDepth(13))
           .on('pointerdown', () => { b.pressedAt = scene.time.now; kind === 'pit' ? scene.openPit(slot) : scene.playerOrder(slot, kind); });
@@ -96,14 +101,14 @@ export class RaceHud {
     });
   }
 
-  /** Cache les cartes (quand le panneau du stand est ouvert). */
-  setCardsVisible(on) {
-    this.cardsOn = on;
-    this.cardG.setVisible(on);
-    for (const C of this.cards) for (const o of C.objs) o.setVisible(on);
+  /** Cache les cartes (panneau du stand ouvert) : toutes, ou seulement celle de `slot`. */
+  setCardsVisible(on, slot = null) {
+    this.hideSlot = on ? null : slot ?? 'all';
+    this.cardG.setVisible(this.hideSlot !== 'all');
+    this.cards.forEach((C, i) => { for (const o of C.objs) o.setVisible(this.hideSlot !== 'all' && this.hideSlot !== i); });
   }
 
-  flashCamera(name) { this.camName = name; this.camUntil = this.scene.time.now + 1400; }
+  flashCamera(name, ms = 1400) { this.camName = name; this.camUntil = this.scene.game.loop.time + ms; } // même horloge que update(time)
   denyEnergy() { this.shakeUntil = this.scene.time.now + 300; }
 
   update(time) {
@@ -111,10 +116,14 @@ export class RaceHud {
     const ranked = standings(r), mine = r.cars.filter((c) => c.team === PLAYER);
     g.clear();
     // barre du haut
-    const lap = Math.min(cfg.LAPS, Math.max(1, Math.floor(Math.max(0, ...mine.map((c) => c.s)) / cfg.LAP) + 1));
-    const label = time < (this.camUntil || 0) ? this.camName : L.cw < 360 ? `Tour ${lap}/${cfg.LAPS}` : `Course ${s.raceNo}/${cfg.RACES} · Tour ${lap}/${cfg.LAPS}`;
+    const laps = Math.round(r.total / cfg.LAP), lap = Math.min(laps, Math.max(1, Math.floor(Math.max(0, ...mine.map((c) => c.s)) / cfg.LAP) + 1));
+    const label = r.sc ? 'Voiture de sécurité' : time < (this.camUntil || 0) ? this.camName : L.cw < 360 ? `Tour ${lap}/${laps}` : `Course ${s.raceNo}/${cfg.RACES} · Tour ${lap}/${laps}`;
     this.topT.setText(label);
-    this.topG.clear().fillStyle(0xffffff, 0.92).fillRoundedRect(L.top.x, L.top.y + 1 * u, Math.min(this.topMaxW, this.topT.width + 24 * u), 34 * u, 17 * u);
+    const tw = Math.min(this.topMaxW, this.topT.width + 34 * u);
+    this.topG.clear();
+    slant(this.topG.fillStyle(r.sc ? (Math.sin(time / 160) > 0 ? 0xffb300 : 0xffd23f) : UI.track, 0.96), L.top.x, L.top.y + 1 * u, tw, 34 * u, 10 * u);
+    setCol(this.topT, r.sc ? UI.inkCss : '#ffffff');
+    slant(this.topG.fillStyle(TEAMS[PLAYER].color, 1), L.top.x, L.top.y + 1 * u, 7 * u, 34 * u, 0);
     // classement en pastilles (glissent quand l'ordre change)
     const S = L.strip, gap = 4 * u, w = (S.w - 5 * gap) / 6;
     this.stripG.clear();
@@ -122,8 +131,10 @@ export class RaceHud {
       const chip = this.chips[c.id], tx = S.x + i * (w + gap);
       chip.x = chip.x === null ? tx : chip.x + (tx - chip.x) * 0.2;
       const mineCar = c.team === PLAYER;
-      this.stripG.fillStyle(TEAMS[c.team].color, c.out ? 0.3 : mineCar ? 1 : 0.85).fillRoundedRect(chip.x, S.y, w, S.h, 9 * u);
-      if (mineCar) this.stripG.lineStyle(2 * u, TEAMS[PLAYER].dark, 1).strokeRoundedRect(chip.x + u, S.y + u, w - 2 * u, S.h - 2 * u, 8 * u);
+      // plaque numérotée inclinée ; tes voitures ont un liseré jaune
+      if (mineCar) slant(this.stripG.fillStyle(UI.yellow, 1), chip.x - 2 * u, S.y - 2 * u, w + 4 * u, S.h + 4 * u, 8 * u);
+      slant(this.stripG.fillStyle(TEAMS[c.team].color, c.out ? 0.3 : 1), chip.x, S.y, w, S.h, 7 * u);
+      slant(this.stripG.fillStyle(TEAMS[c.team].dark, c.out ? 0.2 : 0.6), chip.x, S.y + S.h * 0.72, w, S.h * 0.28, 2 * u);
       if (c.pit) this.stripG.fillStyle(0xffffff, 1).fillCircle(chip.x + w - 6 * u, S.y + 6 * u, 3 * u);
       chip.t.setText(c.out ? 'X' : mineCar ? `${i + 1}  ${c.slot ? 'B' : 'A'}` : `${i + 1}`).setPosition(chip.x + w / 2, S.y + S.h / 2);
     });
@@ -137,32 +148,35 @@ export class RaceHud {
     this.eVal.setText(String(Math.floor(e)));
     let rx = E.x + E.w - 12 * u;
     for (let t = 2; t >= 1; t--) { const tt = this.rivalT[t - 1]; tt.setText(`${TEAMS[t].name} ${Math.floor(r.energy[t])}`).setX(rx); rx -= tt.width + 10 * u; }
-    if (!this.cardsOn) return;
+    if (this.hideSlot === 'all') return;
     // cartes
     for (const c of mine) {
+      if (this.hideSlot === c.slot) continue;
       const C = this.cards[c.slot], h = carHint(r, c, ranked);
       C.place.setText(c.out ? '—' : c.finished ? place(c.finished) : place(ranked.indexOf(c) + 1));
-      C.hint.setText(h.text).setColor(h.color);
+      C.hint.setText(h.text); setCol(C.hint, h.color);
       this.gauges(g, C, c, time);
       for (const b of C.btns) {
         const until = b.kind === 'attack' ? c.attackUntil : b.kind === 'defend' ? c.defendUntil : b.kind === 'eco' ? c.ecoUntil : 0;
         const dur = b.kind === 'attack' ? cfg.ATTACK_TIME : b.kind === 'defend' ? cfg.DEFEND_TIME : cfg.ECO_TIME;
         const active = b.kind === 'pit' ? !!(c.pitReq || c.pit) : r.t < until && running(c);
         const live = running(c) && !r.over && s.phase === 'race';
-        const ok = b.kind === 'pit' ? live && !c.pit : live && !c.pit && r.t >= c.readyAt && e >= b.cost;
+        const ok = b.kind === 'pit' ? live && !c.pit : live && !c.pit && r.t >= c.readyAt && e >= b.cost && (!r.sc || b.kind === 'eco');
         const rad = 11 * u, pressed = time - (b.pressedAt || -1e9) < 120;
+        const sk = Math.min(9 * u, b.h * 0.22), lit = ok || active, dy = pressed ? 2.5 * u : 0;
+        if (lit) slant(g.fillStyle(UI.ink, 0.3), b.x, b.y + 3 * u, b.w, b.h, sk); // lèvre sombre
         if (active && b.kind !== 'pit') {
-          g.fillStyle(b.color, 0.25).fillRoundedRect(b.x, b.y, b.w, b.h, rad);
-          g.fillStyle(b.color, 1).fillRoundedRect(b.x, b.y, Math.max(2 * rad, (b.w * (until - r.t)) / dur), b.h, rad);
-        } else g.fillStyle(ok || active ? b.color : 0xe5e5ea, 1).fillRoundedRect(b.x, b.y, b.w, b.h, rad);
-        if (pressed) g.fillStyle(0x000000, 0.15).fillRoundedRect(b.x, b.y, b.w, b.h, rad);
+          slant(g.fillStyle(b.color, 0.35), b.x, b.y + dy, b.w, b.h, sk);
+          slant(g.fillStyle(b.color, 1), b.x, b.y + dy, Math.max(3 * sk, (b.w * (until - r.t)) / dur), b.h, sk);
+        } else slant(g.fillStyle(lit ? b.color : 0xd5dbe4, 1), b.x, b.y + dy, b.w, b.h, sk);
+        if (lit) slant(g.fillStyle(0xffffff, 0.15), b.x + sk * 0.5, b.y + dy, b.w * 0.6, b.h * 0.4, sk * 0.4);
         if (ok && h.suggest === b.kind) {
           const k = 0.5 + 0.5 * Math.sin(time / 110);
           g.lineStyle((2 + 2 * k) * u, b.color, 0.35 + 0.5 * k).strokeRoundedRect(b.x - 3 * u, b.y - 3 * u, b.w + 6 * u, b.h + 6 * u, rad + 3 * u);
         }
         const col = ok || active ? '#ffffff' : UI.softCss;
-        b.label.setColor(col);
-        if (b.costT) { b.costT.setColor(col); ICONS.bolt(g, b.costT.x - b.costT.width / 2 - 5 * u, b.costT.y, 10 * u, ok || active ? 0xffffff : UI.soft, 0.9); }
+        setCol(b.label, col);
+        if (b.costT) { setCol(b.costT, col); ICONS.bolt(g, b.costT.x - b.costT.width / 2 - 5 * u, b.costT.y, 10 * u, ok || active ? 0xffffff : UI.soft, 0.9); }
       }
     }
   }

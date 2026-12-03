@@ -28,10 +28,10 @@ export function computeLayout(w, h) {
 
 /** Place le circuit (coordonnées 0..1) dans son cadre en gardant les proportions (place libre en haut pour la barre). */
 export function fitTrack(box, bounds, u) {
-  const pad = 16 * u, padTop = 50 * u;
+  const pad = 27 * u, padTop = 56 * u;
   const s = Math.min((box.w - 2 * pad) / bounds.w, (box.h - pad - padTop) / bounds.h);
   const ox = box.x + (box.w - bounds.w * s) / 2 - bounds.x0 * s;
   const oy = box.y + padTop + (box.h - pad - padTop - bounds.h * s) / 2 - bounds.y0 * s;
-  const width = Math.max(14 * u, Math.min(32 * u, s * 0.075)); // largeur de la piste
+  const width = Math.max(17 * u, Math.min(40 * u, s * 0.095)); // largeur de la piste
   return { s, ox, oy, width, map: (x, y) => ({ x: ox + x * s, y: oy + y * s }) };
 }

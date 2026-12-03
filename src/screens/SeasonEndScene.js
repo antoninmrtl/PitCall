@@ -2,7 +2,8 @@
 import { MenuScene } from '../scenes/MenuScene.js';
 import { buildScreen } from '../scenes/screen.js';
 import { rows, buttons } from '../scenes/sheet.js';
-import { trophy, choiceRows } from '../scenes/blocks.js';
+import { trophy, choiceRows, infoRows } from '../scenes/blocks.js';
+import { seasonMedals, medalById } from '../core/medals.js';
 import { TEAMS, UI } from '../scenes/art.js';
 import { place } from '../scenes/ui.js';
 import { PLAYER } from '../core/race.js';
@@ -24,6 +25,7 @@ export class SeasonEndScene extends MenuScene {
       const rank = championshipRank(s);
       s.newBest = store.saveBest(s.points[PLAYER]);
       if (rank === 1) store.addTitle();
+      s.newMedals = store.addMedals(seasonMedals(s, rank));
       saveGame();
       fanfare(rank === 1);
     }
@@ -42,6 +44,7 @@ export class SeasonEndScene extends MenuScene {
       tint: rank === 1 ? 0xf5c242 : 0x8e8e93,
       blocks: [
         trophy(this, L, rank), rows(this, L, table, 'Classement final'),
+        ...((s.newMedals || []).length ? [infoRows(this, L, 'Nouvelles médailles', s.newMedals.map((id) => ({ title: medalById(id).name, desc: medalById(id).desc, dot: 0xf5c242 })))] : []),
         choiceRows(this, L, `Prépare la saison ${s.year + 1}`, OFFSEASON.map((o) => ({ id: o.id, title: o.name, desc: o.desc })), this.choice, (id) => { this.choice = id; lightBeep(); this.build(); }),
       ],
       bottom: buttons(this, L, [

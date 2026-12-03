@@ -3,7 +3,7 @@ import { UPGRADES, TIRES } from '../core/config.js';
 import { upgradeCost, DRIVERS, sponsorById } from '../core/season.js';
 import { PLAYER, TRAITS } from '../core/race.js';
 import { TEAMS, UI, makeCarTextures } from './art.js';
-import { text, card, button, place } from './ui.js';
+import { text, card, button, place, italic, slant } from './ui.js';
 
 const HI = 3;
 const css = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -82,18 +82,18 @@ export function tirePicker(scene, layer, season, onCycle) {
       [0, 1].forEach((slot) => {
         const cx = x + slot * (cw + gap), g = layer.add(scene.add.graphics().setDepth(2));
         card(g, cx, y, cw, ch, u, 14);
-        carImage(scene, layer, PLAYER, cx + 30 * u, y + 44 * u, 50 * u, 0, 4);
-        g.fillStyle(TEAMS[PLAYER].dark, 1).fillCircle(cx + 30 * u, y + 84 * u, 10 * u);
-        layer.add(text(scene, cx + 30 * u, y + 84 * u, slot ? 'B' : 'A', 13, '#fff', [0.5, 0.5]).setDepth(4));
+        carImage(scene, layer, PLAYER, cx + 30 * u, y + 36 * u, 44 * u, 0, 4);
+        g.fillStyle(TEAMS[PLAYER].dark, 1).fillCircle(cx + 13 * u, y + 13 * u, 9 * u);
+        layer.add(text(scene, cx + 13 * u, y + 13 * u, slot ? 'B' : 'A', 12, '#fff', [0.5, 0.5]).setDepth(5));
         const nx = cx + 58 * u, [first, last] = DRIVERS[slot].split(' ');
         layer.add(text(scene, nx, y + 12 * u, first, 16, UI.inkCss).setDepth(3));
         layer.add(text(scene, nx, y + 31 * u, TRAITS[slot] === 'fighter' ? 'Combative : Attaque à 25' : 'Régulier : pneus +15 %', 12, UI.softCss).setDepth(3).setWordWrapWidth(cw - (nx - cx) - 6 * u));
         const tg = layer.add(scene.add.graphics().setDepth(3)), comp = season.tires[slot];
-        const bx = nx, by = y + 58 * u, bw = cw - (nx - cx) - 10 * u, bh = 44 * u;
-        tg.fillStyle(0xf2f2f7, 1).fillRoundedRect(bx, by, bw, bh, 10 * u);
+        const bx = cx + 10 * u, by = y + 66 * u, bw = cw - 20 * u, bh = 42 * u;
+        slant(tg.fillStyle(UI.bg, 1), bx, by, bw, bh, 8 * u);
         tireChip(tg, bx + 18 * u, by + bh / 2, 12 * u, comp);
         layer.add(text(scene, bx + 36 * u, by + 7 * u, TIRES[comp].name, 15, UI.inkCss).setDepth(4));
-        layer.add(text(scene, bx + 36 * u, by + 25 * u, 'toucher : changer', 11, UI.softCss).setDepth(4));
+        layer.add(text(scene, bx + 36 * u, by + 25 * u, 'toucher pour changer', 11, UI.softCss).setDepth(4));
         layer.add(scene.add.zone(bx + bw / 2, by + bh / 2, bw, bh).setInteractive().setDepth(5)).on('pointerdown', () => onCycle(slot));
       });
     },
@@ -107,7 +107,7 @@ export function choiceRows(scene, layer, label, items, selected, onPick) {
     h: (label ? 24 : 0) + items.length * rh + 12,
     draw(x, y, w) {
       const u = scene.L.u;
-      if (label) { layer.add(text(scene, x + 14 * u, y, label.toUpperCase(), 12, UI.softCss).setDepth(3)); y += 24 * u; }
+      if (label) { layer.add(italic(text(scene, x + 2 * u, y - 2 * u, label, 15, UI.inkCss)).setDepth(3)); y += 24 * u; }
       const g = layer.add(scene.add.graphics().setDepth(2));
       card(g, x, y, w, items.length * rh * u, u, 12);
       items.forEach((it, i) => {
@@ -121,6 +121,30 @@ export function choiceRows(scene, layer, label, items, selected, onPick) {
         if (on) { g.fillStyle(UI.blue, 1).fillCircle(cx, cy, 11 * u); g.lineStyle(2.4 * u, 0xffffff, 1).beginPath().moveTo(cx - 5 * u, cy).lineTo(cx - 1 * u, cy + 4 * u).lineTo(cx + 5 * u, cy - 4 * u).strokePath(); }
         else g.lineStyle(1.6 * u, 0xc7c7cc, 1).strokeCircle(cx, cy, 11 * u);
         layer.add(scene.add.zone(x + w / 2, ty + (rh / 2) * u, w, rh * u).setInteractive().setDepth(5)).on('pointerdown', () => onPick(it.id));
+      });
+    },
+  };
+}
+
+/** Lignes d'information (titre + description, valeur à droite), sans choix. items : [{ title, desc, right, rightColor, dot }] */
+export function infoRows(scene, layer, label, items) {
+  const rh = 58;
+  return {
+    h: (label ? 24 : 0) + items.length * rh + 12,
+    draw(x, y, w) {
+      const u = scene.L.u;
+      if (label) { layer.add(italic(text(scene, x + 2 * u, y - 2 * u, label, 15, UI.inkCss)).setDepth(3)); y += 24 * u; }
+      const g = layer.add(scene.add.graphics().setDepth(2));
+      card(g, x, y, w, items.length * rh * u, u, 12);
+      items.forEach((it, i) => {
+        const ty = y + i * rh * u;
+        let lx = x + 14 * u;
+        if (i > 0) g.fillStyle(UI.sep, 1).fillRect(lx, ty, w - 14 * u, Math.max(1, 0.6 * u));
+        if (it.dot !== undefined) { g.fillStyle(it.dot, 1).fillRoundedRect(lx, ty + 12 * u, 6 * u, rh * u - 24 * u, 3 * u); lx += 16 * u; }
+        const rw = it.right ? text(scene, 0, 0, it.right, 15, UI.inkCss) : null, rwW = rw ? rw.width + 24 * u : 14 * u; rw?.destroy();
+        layer.add(text(scene, lx, ty + 9 * u, it.title, 16, UI.inkCss).setDepth(3));
+        layer.add(text(scene, lx, ty + 32 * u, it.desc, 13, UI.softCss).setDepth(3).setWordWrapWidth(x + w - lx - rwW));
+        if (it.right) layer.add(text(scene, x + w - 14 * u, ty + (rh / 2) * u, it.right, 15, it.rightColor || UI.greenCss, [1, 0.5]).setDepth(3));
       });
     },
   };

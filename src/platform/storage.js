@@ -21,3 +21,11 @@ export const loadMuted = () => get('equipier.muet') === '1';
 export const saveMuted = (on) => set('equipier.muet', on ? '1' : '0');
 export const loadCamera = () => get('equipier.camera') || 'tv';
 export const saveCamera = (id) => set('equipier.camera', id);
+// médailles : liste d'identifiants gagnés (toutes saisons confondues)
+export function loadMedals() { try { return JSON.parse(get('equipier.medailles')) || []; } catch { return []; } }
+/** Ajoute des médailles ; renvoie celles qui sont nouvelles. */
+export function addMedals(ids) {
+  const have = loadMedals(), fresh = ids.filter((id) => !have.includes(id));
+  if (fresh.length) set('equipier.medailles', JSON.stringify([...have, ...fresh]));
+  return fresh;
+}

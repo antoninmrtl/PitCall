@@ -2,7 +2,7 @@
 // { h, draw(x, y, w) } en px CSS : une colonne en portrait, deux colonnes en paysage.
 // Si la place manque, tout le contenu est réduit d'un même facteur.
 import { UI, TEAMS } from './art.js';
-import { text, card, button } from './ui.js';
+import { text, card, button, italic } from './ui.js';
 
 export function showSheet(scene, layer, blocks, { anim = true, dim = 0.28 } = {}) {
   const L = scene.L, u0 = L.u, pad = 18, gap = 0;
@@ -57,7 +57,7 @@ export function header(scene, layer, small, big, sub, bigColor = UI.inkCss) {
     h,
     draw(x, y, w) {
       const u = scene.L.u;
-      if (small) { layer.add(text(scene, x, y, small.toUpperCase(), 13, UI.softCss).setDepth(40)); y += 20 * u; }
+      if (small) { layer.add(text(scene, x, y, small, 14, UI.softCss).setDepth(40)); y += 20 * u; }
       layer.add(text(scene, x, y, big, 32, bigColor).setDepth(40)); y += 40 * u;
       if (sub) layer.add(text(scene, x, y, sub, 15, UI.softCss).setDepth(40).setWordWrapWidth(w));
     },
@@ -75,7 +75,7 @@ export function rows(scene, layer, items, label) {
     h: (label ? 24 : 0) + items.length * rh + 14,
     draw(x, y, w) {
       const u = scene.L.u;
-      if (label) { layer.add(text(scene, x + 14 * u, y, label.toUpperCase(), 12, UI.softCss).setDepth(40)); y += 24 * u; }
+      if (label) { layer.add(italic(text(scene, x + 2 * u, y - 2 * u, label, 15, UI.inkCss)).setDepth(40)); y += 24 * u; }
       const g = layer.add(scene.add.graphics().setDepth(39));
       card(g, x, y, w, items.length * rh * u, u, 12);
       items.forEach((it, i) => {

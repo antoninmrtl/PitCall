@@ -1,7 +1,10 @@
 // La course : circuit filmé, tableau de bord, panneau du stand, pause. À l'arrivée → écran Podium.
 import { createRace, step, order, PLAYER, ORDER_COST } from '../core/race.js';
-import { buildTrack } from '../core/track.js';
-import { endRace, raceSetup } from '../core/season.js';
+import { buildTrack, speedProfile, trackForRace } from '../core/track.js';
+import { endRace, raceSetup, DRIVERS } from '../core/season.js';
+import { applyEvent, eventById } from '../core/events.js';
+import { rivalBeaten, RIVAL_PAY } from '../core/rivalry.js';
+import { raceMedals } from '../core/medals.js';
 import { makeRng } from '../core/rng.js';
 import { G, saveGame } from '../game/state.js';
 import { RaceHud, carHint } from '../scenes/raceHud.js';
@@ -21,11 +24,16 @@ export class RaceScene extends Phaser.Scene {
 
   create() {
     this.cfg = G.cfg;
-    this.track ||= buildTrack();
+    this.track = buildTrack(trackForRace(G.season.raceIndex, G.season.year));
+    this.profile = speedProfile(this.track);
     routeCameras(this);
     const s = G.season;
     this.raceNo = s.raceIndex + 1;
     this.race = G.race = createRace(makeRng((Math.random() * 1e9) | 0), this.cfg, raceSetup(s));
+    this.race.profile = this.profile;
+    applyEvent(this.race, s.event);
+    this.rivalId = s.rival?.id ?? null; this.attacks = 0;
+    this.grid = Object.fromEntries([...this.race.cars].sort((a, b) => b.s - a.s).map((c, i) => [c.id, i + 1]));
     this.phase = 'lights'; this.lightT = 0; this.lightN = 0; this.paused = false; this.acc = 0;
     this.pitSlot = null; this.pitPanel = null;
     this.camMode = store.loadCamera();
@@ -54,6 +62,8 @@ export class RaceScene extends Phaser.Scene {
     if (this.pitSlot !== null) this.openPit(this.pitSlot, this.pitAuto);
     if (this.paused) this.showPause(false);
     if (this.phase === 'lights') this.view.drawLights(this.lightN, false);
+    const ev = eventById(this.race.event);
+    if (ev && this.phase === 'lights') this.hud.flashCamera(ev.name, 4500);
   }
 
   nextCamera() {
@@ -88,8 +98,8 @@ export class RaceScene extends Phaser.Scene {
     this.pitPanel?.destroy();
     this.pitSlot = slot; this.pitAuto = auto;
     this.pitPanel = new PitPanel(this, slot, auto);
-    this.hud.setCardsVisible(false);
-    this.tip('pit', 'Choisis la gomme, puis « Rentrer au stand » : la voiture s’arrête au prochain passage.');
+    this.hud.setCardsVisible(false, auto ? slot : null);
+    if (!auto) this.tip('pit', 'Choisis la gomme, puis « Rentrer au stand » : la voiture s’arrête au prochain passage.');
   }
   closePit() {
     this.pitPanel?.destroy(); this.pitPanel = null; this.pitSlot = null;
@@ -106,7 +116,7 @@ export class RaceScene extends Phaser.Scene {
     if (this.paused || this.phase !== 'race') return;
     if (order(r, c.id, kind)) {
       const p = this.view.sprites[c.id], u = this.L.u;
-      if (kind === 'attack') { sfx.attackSound(); this.director.punch = 0.06; this.juice.trauma = Math.min(1, this.juice.trauma + 0.08); this.juice.pop(p.x, p.y - 20 * u, 'Attaque', '#d95a00', 17, 250); }
+      if (kind === 'attack') { this.attacks++; sfx.attackSound(); this.director.punch = 0.06; this.juice.trauma = Math.min(1, this.juice.trauma + 0.08); this.juice.pop(p.x, p.y - 20 * u, 'Attaque', '#d95a00', 17, 250); }
       else if (kind === 'defend') { sfx.defendSound(); this.juice.pop(p.x, p.y - 20 * u, 'Défense', '#1d8aa8', 17, 250); }
       else { sfx.coinSound(); this.juice.pop(p.x, p.y - 20 * u, 'Éco', '#1f8a3c', 17, 250); }
       if (r.energy[PLAYER] < this.cfg.ATTACK_COST) this.tip('energy', 'L’énergie est partagée par A et B. « Éco » la recharge et refroidit le moteur.');
@@ -152,7 +162,7 @@ export class RaceScene extends Phaser.Scene {
     const realDt = Math.min(0.05, delta / 1000), r = this.race;
     if (!this.paused) {
       if (this.phase === 'lights') this.startLights(realDt);
-      else { this.acc += realDt * this.juice.timeScale(time); while (this.acc >= SUB) { this.acc -= SUB; this.tick(SUB); } }
+      else { this.acc += realDt * this.juice.timeScale(time); let k = 0; while (this.acc >= SUB && k++ < 3) { this.acc -= SUB; this.tick(SUB); } if (this.acc > SUB) this.acc = SUB; }
     }
     this.view.update(time);
     const pc = this.pitSlot !== null ? r.cars.find((c) => c.team === PLAYER && c.slot === this.pitSlot) : null;
@@ -202,13 +212,26 @@ export class RaceScene extends Phaser.Scene {
       }
     } else if (e.type === 'pitIn') {
       const c = r.cars[e.car];
-      if (c.team === PLAYER && this.pitSlot === null) this.openPit(c.slot, true);
+      // panneau compact sur la carte de cette voiture (l'autre carte reste jouable)
+      if (c.team === PLAYER && (this.pitSlot === null || (this.pitSlot === c.slot && !this.pitAuto))) this.openPit(c.slot, true);
+    } else if (e.type === 'puncture') {
+      const c = r.cars[e.car];
+      this.juice.feedback(c.team === PLAYER ? 'medium' : 'small', sp(c.id).x, sp(c.id).y, [0x1c1c1e, 0x3a3a3c, 0xffffff]);
+      this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, 'Crevaison !', UI.redCss, 18, 700);
+      if (c.team === PLAYER) sfx.lostSound();
+    } else if (e.type === 'scStart') {
+      sfx.denySound(); this.juice.trauma = Math.min(1, this.juice.trauma + 0.15);
+    } else if (e.type === 'scEnd') {
+      sfx.lightBeep?.();
+    } else if (e.type === 'pitLate') {
+      const c = r.cars[e.car];
+      if (c.team === PLAYER) { sfx.denySound(); this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, 'Trop tard pour le stand', UI.redCss, 15, 600); }
     } else if (e.type === 'pitDone') {
       const c = r.cars[e.car];
       if (c.team === PLAYER) { sfx.coinSound(); this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, 'Pneus neufs', '#5e5ce6', 16, 400); }
     } else if (e.type === 'pitOut') {
       const c = r.cars[e.car];
-      if (c.team === PLAYER && this.pitSlot === c.slot && this.pitAuto) this.time.delayedCall(700, () => { if (this.pitSlot === c.slot && !c.pit) this.closePit(); });
+      if (c.team === PLAYER && this.pitSlot === c.slot) this.time.delayedCall(700, () => { if (this.pitSlot === c.slot && !c.pit) this.closePit(); });
     } else if (e.type === 'broken') {
       const c = r.cars[e.car];
       this.juice.feedback(c.team === PLAYER ? 'medium' : 'small', sp(c.id).x, sp(c.id).y, [0x3a3a3c, 0x8e8e93, 0xff9500]);
@@ -225,7 +248,14 @@ export class RaceScene extends Phaser.Scene {
     } else if (e.type === 'over') {
       this.phase = 'done';
       sfx.setEngine(0);
+      const s = G.season;
       G.res = endRace(G.season, r);
+      if (this.rivalId !== null) { // prime du rival
+        const beaten = rivalBeaten(r, this.rivalId), pay = beaten ? RIVAL_PAY : 0;
+        s.money += pay; G.res.money += pay; s.rivalWins = (s.rivalWins || 0) + (beaten ? 1 : 0);
+        G.res.rival = { id: this.rivalId, beaten, pay };
+      }
+      G.res.medals = store.addMedals(raceMedals(r, { attacks: this.attacks, grid: this.grid, rivalWins: s.rivalWins || 0 }));
       saveGame();
       if (this.tuto) store.setTutoSeen();
       this.time.delayedCall(1600, () => this.scene.start('podium'));

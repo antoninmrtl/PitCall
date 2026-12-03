@@ -1,23 +1,30 @@
 // Tracé du circuit (géométrie pure, sans Phaser). Quelques points de contrôle (0..1) lissés en
 // spline de Catmull-Rom fermée, puis échantillonnés à pas réguliers : posAt(f) donne la position et
 // l'angle à la fraction f du tour (0 = ligne de départ, sur la ligne droite de gauche, vers le haut).
-const POINTS = [
-  [0.14, 0.78], [0.14, 0.32], [0.24, 0.1], [0.44, 0.08], [0.56, 0.24], [0.5, 0.44],
-  [0.68, 0.52], [0.84, 0.3], [0.92, 0.58], [0.82, 0.88], [0.5, 0.93], [0.24, 0.92],
-];
+// Circuits : points de contrôle (0..1). Le 1er segment est la ligne droite des stands (à gauche, vers le haut).
+// Chaque tracé est lissé jusqu'à ce qu'aucun virage ne soit plus serré que MIN_RADIUS (pas de « pointe » où
+// la piste et les voitures se tordent). Vérifier un nouveau tracé : rayon, écart entre portions, place des stands.
+export const TRACKS = {
+  val: { name: 'Val d’Ombre', desc: 'Équilibré, une chicane au milieu', pts: [[0.14, 0.58], [0.14, 0.3], [0.26, 0.1], [0.46, 0.1], [0.56, 0.3], [0.62, 0.48], [0.8, 0.42], [0.9, 0.62], [0.8, 0.88], [0.5, 0.92], [0.24, 0.9], [0.14, 0.8]],
+    style: { grass: [0x86c463, 0x7cba59], curb: [0xe2483b, 0xffffff], sand: 0xe6d3a3 } },
+  port: { name: 'Port-Azur', desc: 'Rapide, vibreurs bleus et jaunes', pts: [[0.14, 0.58], [0.14, 0.28], [0.24, 0.1], [0.42, 0.12], [0.56, 0.26], [0.72, 0.1], [0.88, 0.2], [0.86, 0.44], [0.9, 0.7], [0.76, 0.9], [0.5, 0.86], [0.3, 0.92], [0.14, 0.8]],
+    style: { grass: [0x7fc77a, 0x74bd70], curb: [0x2e6bff, 0xffd23f], sand: 0xf0dfb0 } },
+  cretes: { name: 'Les Crêtes', desc: 'Sinueux : les pneus souffrent', pts: [[0.14, 0.58], [0.14, 0.26], [0.28, 0.1], [0.46, 0.18], [0.52, 0.4], [0.7, 0.44], [0.74, 0.16], [0.9, 0.24], [0.9, 0.56], [0.82, 0.86], [0.58, 0.9], [0.46, 0.72], [0.32, 0.92], [0.14, 0.8]],
+    style: { grass: [0xa3b85a, 0x98ae50], curb: [0xe2483b, 0xffffff], sand: 0xd9c08a } },
+  anneau: { name: 'Anneau Nord', desc: 'Très rapide, vibreurs bleus et jaunes', pts: [[0.14, 0.58], [0.14, 0.3], [0.26, 0.1], [0.52, 0.08], [0.78, 0.12], [0.9, 0.34], [0.8, 0.56], [0.9, 0.78], [0.72, 0.94], [0.4, 0.94], [0.2, 0.9], [0.14, 0.78]],
+    style: { grass: [0x6fbf86, 0x64b47b], curb: [0x2e6bff, 0xffd23f], sand: 0xe6d3a3 } },
+};
+export const TRACK_IDS = Object.keys(TRACKS);
+/** Circuit de la course n° raceIndex (0..) : un tour du calendrier, décalé chaque saison. */
+export const trackForRace = (raceIndex, year = 1) => TRACK_IDS[(raceIndex + year - 1) % TRACK_IDS.length];
+const MIN_RADIUS = 0.095;
 
 function catmull(p0, p1, p2, p3, t) {
   const t2 = t * t, t3 = t2 * t;
   return [0, 1].map((k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3));
 }
-
-/** Échantillonne le tracé : N points également espacés le long du circuit (coordonnées 0..1). */
-export function buildTrack(n = 600) {
-  const raw = [], m = POINTS.length;
-  for (let i = 0; i < m; i++) {
-    const p0 = POINTS[(i - 1 + m) % m], p1 = POINTS[i], p2 = POINTS[(i + 1) % m], p3 = POINTS[(i + 2) % m];
-    for (let k = 0; k < 40; k++) raw.push(catmull(p0, p1, p2, p3, k / 40));
-  }
+/** n points également espacés le long d'un contour fermé. */
+function resample(raw, n) {
   const len = [0];
   for (let i = 1; i <= raw.length; i++) { const a = raw[i - 1], b = raw[i % raw.length]; len.push(len[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
   const total = len[raw.length], pts = [];
@@ -28,7 +35,38 @@ export function buildTrack(n = 600) {
     const a = raw[j], b = raw[(j + 1) % raw.length], k = (d - len[j]) / (len[j + 1] - len[j] || 1);
     pts.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
   }
-  return { pts, n, bounds: bounds(pts) };
+  return pts;
+}
+/** Rayon du cercle qui passe par 3 points espacés autour de i. */
+function radius(pts, i) {
+  const n = pts.length, a = pts[(i - 10 + n) % n], b = pts[i], c = pts[(i + 10) % n];
+  const ab = Math.hypot(b[0] - a[0], b[1] - a[1]), bc = Math.hypot(c[0] - b[0], c[1] - b[1]), ca = Math.hypot(a[0] - c[0], a[1] - c[1]);
+  const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+  return area < 1e-12 ? Infinity : (ab * bc * ca) / (4 * area);
+}
+
+const cache = {};
+/** Échantillonne un circuit : n points également espacés (coordonnées 0..1). */
+export function buildTrack(id = 'val', n = 600) {
+  if (cache[id]) return cache[id];
+  const P = (TRACKS[id] || TRACKS.val).pts, m = P.length, raw = [];
+  for (let i = 0; i < m; i++) {
+    const p0 = P[(i - 1 + m) % m], p1 = P[i], p2 = P[(i + 1) % m], p3 = P[(i + 2) % m];
+    for (let k = 0; k < 40; k++) raw.push(catmull(p0, p1, p2, p3, k / 40));
+  }
+  let pts = resample(raw, n);
+  for (let it = 0; it < 200; it++) { // on n'adoucit que les virages trop serrés
+    const r = pts.map((_, i) => radius(pts, i));
+    if (Math.min(...r) >= MIN_RADIUS) break;
+    pts = resample(pts.map((p, i) => {
+      if (r[i] >= MIN_RADIUS * 1.3) return p;
+      let x = 0, y = 0;
+      for (let k = -4; k <= 4; k++) { const q = pts[(i + k + n) % n]; x += q[0]; y += q[1]; }
+      return [x / 9, y / 9];
+    }), n);
+  }
+  const t = TRACKS[id] || TRACKS.val;
+  return (cache[id] = { id, name: t.name, desc: t.desc, style: t.style, pts, n, bounds: bounds(pts) });
 }
 
 function bounds(pts) {
@@ -43,4 +81,22 @@ export function posAt(track, f) {
   const a = pts[i % n], b = pts[(i + 1) % n];
   const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
   return { x: a[0] + dx * k, y: a[1] + dy * k, angle: Math.atan2(dy, dx), nx: -dy / l, ny: dx / l };
+}
+
+/** Profil de vitesse le long du tour (n valeurs, moyenne 1) : on freine avant les virages serrés,
+ *  on accélère dans les lignes droites. Identique pour toutes les voitures : l'équité ne change pas. */
+const profiles = {};
+export function speedProfile(track, strength = 0.55) {
+  if (profiles[track.id]) return profiles[track.id];
+  return (profiles[track.id] = makeProfile(track, strength));
+}
+function makeProfile(track, strength) {
+  const { pts, n } = track, K = 6, ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const curv = pts.map((p, i) => { const d = ang(p, pts[(i + K) % n]) - ang(pts[(i - K + n) % n], p); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); });
+  // on regarde un peu devant (freinage) et on lisse (accélération progressive)
+  const ahead = curv.map((_, i) => { let m = 0; for (let k = -4; k <= 14; k++) m = Math.max(m, curv[(i + k + n) % n]); return m; });
+  const sm = ahead.map((_, i) => { let s = 0; for (let k = -8; k <= 8; k++) s += ahead[(i + k + n) % n]; return s / 17; });
+  const raw = sm.map((c) => Math.max(0.7, 1 - strength * c));
+  const mean = raw.reduce((a, b) => a + b, 0) / n;
+  return raw.map((v) => v / mean);
 }

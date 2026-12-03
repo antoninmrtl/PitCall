@@ -1,4 +1,5 @@
-// Petits éléments d'interface façon iOS : textes, cartes blanches, boutons de 44 px, calques à détruire d'un coup.
+// Petits éléments d'interface (habillage course) : textes, cartes à coin coupé, boutons inclinés de 44 px et plus,
+// calques à détruire d'un coup.
 import { FONT, UI } from './art.js';
 import { denySound } from '../platform/audio.js';
 
@@ -15,10 +16,21 @@ export function text(scene, x, y, str, size, color = UI.inkCss, origin = [0, 0])
     .setOrigin(origin[0], origin[1]);
 }
 
+/** Carte : coin haut-droit coupé, ombre franche décalée (pas de flou). */
 export function card(g, x, y, w, h, u, r = 14, color = UI.card) {
-  g.fillStyle(0x000000, 0.05).fillRoundedRect(x, y + u, w, h, r * u);
-  g.fillStyle(color, 1).fillRoundedRect(x, y, w, h, r * u);
+  const c = Math.min(r * u, h * 0.35);
+  const pts = (o) => [{ x: x + o, y: y + o }, { x: x + w - c + o, y: y + o }, { x: x + w + o, y: y + c + o }, { x: x + w + o, y: y + h + o }, { x: x + o, y: y + h + o }];
+  g.fillStyle(UI.ink, 0.1).fillPoints(pts(2.5 * u), true);
+  g.fillStyle(color, 1).fillPoints(pts(0), true);
 }
+
+/** Parallélogramme incliné (boutons, pastilles) : décalage s en haut à gauche. Couleur : fillStyle avant l'appel. */
+export function slant(g, x, y, w, h, s) {
+  s = Math.min(s, w / 3);
+  g.fillPoints([{ x: x + s, y }, { x: x + w, y }, { x: x + w - s, y: y + h }, { x, y: y + h }], true);
+  return g;
+}
+export const italic = (t) => t.setFontStyle('italic 600').setPadding(4, 0, 4, 0);
 
 /**
  * Bouton : { x, y, w, h, label, kind: 'primary' | 'gray' | 'tint', color, onTap, size }.
@@ -27,17 +39,19 @@ export function card(g, x, y, w, h, u, r = 14, color = UI.card) {
 export function button(scene, layer, b) {
   const u = scene.L.u, depth = b.depth ?? 40;
   const g = layer.add(scene.add.graphics().setDepth(depth));
-  const t = layer.add(text(scene, b.x + b.w / 2, b.y + b.h / 2, b.label, b.size || 17, '#fff', [0.5, 0.5]).setDepth(depth + 1));
+  const t = layer.add(italic(text(scene, b.x + b.w / 2, b.y + b.h / 2, b.label, b.size || 18, '#fff', [0.5, 0.5])).setDepth(depth + 1));
   const z = layer.add(scene.add.zone(b.x + b.w / 2, b.y + b.h / 2, b.w, b.h).setInteractive().setDepth(depth + 2));
   const btn = {
     enabled: b.enabled ?? true, pressed: false,
     draw() {
       const kind = btn.enabled ? b.kind || 'primary' : 'gray', col = b.color ?? UI.blue;
       g.clear();
-      const fill = kind === 'primary' ? col : kind === 'tint' ? col : 0xe5e5ea;
-      const alpha = kind === 'tint' ? 0.14 : 1;
-      g.fillStyle(fill, alpha).fillRoundedRect(b.x, b.y, b.w, b.h, Math.min(b.h / 2, 12 * u));
-      if (btn.pressed) g.fillStyle(0x000000, 0.12).fillRoundedRect(b.x, b.y, b.w, b.h, Math.min(b.h / 2, 12 * u));
+      const fill = kind === 'primary' ? col : kind === 'tint' ? col : 0xd5dbe4;
+      const alpha = kind === 'tint' ? 0.16 : 1, s = Math.min(12 * u, b.h * 0.24), lip = 3.5 * u, dy = btn.pressed ? lip * 0.6 : 0;
+      if (kind === 'primary') slant(g.fillStyle(UI.ink, 0.28), b.x, b.y + lip, b.w, b.h, s); // lèvre sombre : on a envie d'appuyer
+      slant(g.fillStyle(fill, alpha), b.x, b.y + dy, b.w, b.h, s);
+      if (kind === 'primary') slant(g.fillStyle(0xffffff, 0.16), b.x + s * 0.5, b.y + dy, b.w * 0.55, b.h * 0.42, s * 0.42);
+      t.setY(b.y + b.h / 2 + dy);
       const css = '#' + col.toString(16).padStart(6, '0');
       t.setColor(kind === 'primary' ? '#ffffff' : kind === 'tint' ? css : UI.softCss);
     },

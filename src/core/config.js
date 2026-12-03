@@ -3,7 +3,7 @@ export const CONFIG = {
   // course
   LAP: 600, LAPS: 5,           // mètres par tour, nombre de tours (~95 s)
   TEAMS: 3, PER_TEAM: 2,
-  BASE_SPEED: 33,              // m/s de ton écurie au départ de la saison
+  BASE_SPEED: 33.4,             // m/s de ton écurie au départ de la saison
   RIVAL_SPEED: [33.36, 33.52],   // m/s des deux écuries rivales à la 1re course
   RIVAL_GROWTH: 0.18,         // les rivales gagnent ça à chaque course de la saison
   YEAR_GROWTH: 0.3,           // … et ça à chaque nouvelle saison (tu gardes une partie de ton garage)
@@ -18,9 +18,9 @@ export const CONFIG = {
   REPASS_DELAY: 3,             // une voiture qui vient d'être doublée ne peut pas redoubler avant 3 s
 
   // énergie partagée de l'écurie (RELAIS) et ordres (ÉQUIPIER)
-  ENERGY_MAX: 100, ENERGY_START: 60, ENERGY_REGEN: 9, // par seconde
+  ENERGY_MAX: 100, ENERGY_START: 60, ENERGY_REGEN: 3, TANK_REGEN: 0.4, // par seconde ; TANK_REGEN = bonus de recharge par niveau de Réservoir
   // Attaque : +1 % de vitesse pendant 3 s, mais surtout double 6 fois plus vite ; elle chauffe le moteur et use les pneus.
-  ATTACK_COST: 30, ATTACK_TIME: 3, ATTACK_BONUS: 0.01, ATTACK_PASS: 6,
+  ATTACK_COST: 30, ATTACK_TIME: 3, ATTACK_BONUS: 0.02, ATTACK_PASS: 6,
   DEFEND_COST: 15, DEFEND_TIME: 3, DEFEND_SLOW: 0.03,    // Défense : la voiture ralentit de 3 % mais personne ne la double pendant 3 s
   ORDER_COOLDOWN: 1,          // s entre deux ordres pour la même voiture
   // Économie (gratuit) : la voiture ralentit de 4 % pendant 4 s, mais l'écurie récupère de l'énergie,
@@ -44,15 +44,15 @@ export const CONFIG = {
 };
 
 export const TIRES = {
-  soft: { name: 'Tendre', short: 'T', grip: 0.05, life: 32, color: 0xff3b30 },
+  soft: { name: 'Tendre', short: 'T', grip: 0.05, life: 24, color: 0xff3b30 },
   medium: { name: 'Médium', short: 'M', grip: 0.025, life: 52, color: 0xffcc00 },
   hard: { name: 'Dure', short: 'D', grip: -0.012, life: 110, color: 0xf2f2f2 },
 };
 
 // Améliorations du garage : par niveau.
 export const UPGRADES = {
-  engine: { name: 'Moteur', desc: '+1,3 % de vitesse, chauffe moins', per: 0.013 },
-  aero: { name: 'Aéro', desc: 'Double 20 % plus vite', per: 0.2 },
-  battery: { name: 'Batterie', desc: 'Énergie +15 % plus vite', per: 0.15 },
-  tank: { name: 'Réservoir', desc: '+15 d\'énergie max', per: 15 },
+  engine: { name: 'Moteur', desc: '+0,3 % de vitesse, chauffe moins', per: 0.003 },
+  aero: { name: 'Aéro', desc: 'Double bien plus vite', per: 1 },
+  battery: { name: 'Batterie', desc: 'Énergie +60 % plus vite', per: 0.6 },
+  tank: { name: 'Réservoir', desc: "+20 d'énergie max, recharge +0,4/s", per: 20 },
 };

@@ -1,10 +1,16 @@
-// Écran plein façon iOS (pas une fenêtre par-dessus) : fond #f2f2f7 teinté en haut, grand titre,
+// Écran plein (pas une fenêtre par-dessus) : bandeau de couleur coupé en biseau avec un grand titre en italique,
 // blocs de contenu (une colonne en portrait, deux en paysage) et boutons fixés en bas.
 // Les blocs viennent de sheet.js ({ h, draw(x, y, w) } en px CSS). Si la place manque, tout est réduit
 // d'un même facteur k (on travaille alors dans un écran « virtuel » de cw/k × ch/k px CSS).
 import { UI } from './art.js';
 import { DPR } from '../platform/screen.js';
-import { text } from './ui.js';
+import { text, italic } from './ui.js';
+
+/** Mélange une couleur vers le noir (f < 0) ou le blanc (f > 0). */
+export function shade(c, f) {
+  const ch = (k) => { const v = (c >> k) & 255; return Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f); };
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
 
 export function screenLayout(scene) {
   const w = scene.scale.width, h = scene.scale.height, u = DPR;
@@ -25,12 +31,11 @@ export function buildScreen(scene, layer, o) {
   const L = scene.L, u0 = L.u;
   const bg = layer.add(scene.add.graphics().setDepth(0));
   bg.fillStyle(UI.bg, 1).fillRect(0, 0, L.w, L.h);
-  const tint = o.tint ?? 0xff7a1a, gh = L.h * 0.32;
-  for (let i = 0; i < 24; i++) bg.fillStyle(tint, 0.18 * (1 - i / 24) ** 1.5).fillRect(0, (i * gh) / 24, L.w, gh / 24 + 1);
+  const tint = o.tint ?? 0xff7a1a;
 
-  const blocks = o.blocks || [], bottom = o.bottom, two = !L.portrait && blocks.length > 1;
+  const blocks = o.blocks || [], bottom = o.bottom, two = !L.portrait && blocks.length > 1 && !o.single;
   const cols = two ? splitCols(blocks) : [blocks];
-  const pad = L.cw < 360 ? 14 : 18, headH = 22 + 40 + (o.sub ? 22 : 0) + 10;
+  const pad = L.cw < 360 ? 14 : 18, headH = 22 + 40 + (o.sub ? 22 : 0) + 34;
   const colH = Math.max(...cols.map((c) => c.reduce((s, b) => s + b.h, 0)));
   const needH = two ? pad + headH + Math.max(colH, 0) + pad : pad + headH + colH + (bottom ? bottom.h : 0) + pad;
   const needH2 = two ? pad + headH + cols[1].reduce((s, b) => s + b.h, 0) + (bottom ? bottom.h : 0) + pad : 0;
@@ -41,14 +46,19 @@ export function buildScreen(scene, layer, o) {
   L.u = u0 * k;
   const P = (v) => v * L.u;
   try {
+    // bandeau : couleur de l'écran, bord bas en biseau, liseré jaune, découpe plus sombre façon livrée
+    const bandB = P(pad + headH - 4), tilt = Math.min(P(14), L.w * 0.035);
+    bg.fillStyle(tint, 1).fillPoints([{ x: 0, y: 0 }, { x: L.w, y: 0 }, { x: L.w, y: bandB - tilt }, { x: 0, y: bandB + tilt }], true);
+    bg.fillStyle(shade(tint, -0.22), 1).fillPoints([{ x: L.w * 0.62, y: 0 }, { x: L.w, y: 0 }, { x: L.w, y: bandB - tilt }, { x: L.w * 0.78, y: bandB - tilt * 0.36 }], true);
+    bg.fillStyle(UI.yellow, 1).fillPoints([{ x: 0, y: bandB + tilt + P(3) }, { x: L.w, y: bandB - tilt + P(3) }, { x: L.w, y: bandB - tilt + P(8) }, { x: 0, y: bandB + tilt + P(8) }], true);
     let y = pad;
-    if (o.kicker) layer.add(text(scene, P(x0), P(y), o.kicker.toUpperCase(), 13, UI.softCss).setDepth(2));
+    if (o.kicker) layer.add(text(scene, P(x0), P(y), o.kicker, 14, 'rgba(255,255,255,0.86)').setDepth(2));
     y += 22;
-    layer.add(text(scene, P(x0), P(y), o.title, 34, UI.inkCss).setDepth(2));
+    layer.add(italic(text(scene, P(x0) - P(3), P(y) - P(2), o.title, 38, '#ffffff')).setDepth(2));
     if (o.right) o.right(P(x0 + innerW), P(y + 20));
     y += 40;
-    if (o.sub) { layer.add(text(scene, P(x0), P(y), o.sub, 15, UI.softCss).setDepth(2)); y += 22; }
-    y += 10;
+    if (o.sub) { layer.add(text(scene, P(x0), P(y), o.sub, 15, 'rgba(255,255,255,0.92)').setDepth(2)); y += 22; }
+    y += 34;
     cols.forEach((col, ci) => {
       let yy = y;
       for (const b of col) { b.draw(P(x0 + ci * (colW + pad)), P(yy), P(colW)); yy += b.h; }

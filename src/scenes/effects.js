@@ -62,7 +62,9 @@ export class Juice {
     const s = this.trauma * this.trauma;
     this.shake.x = 10 * u * s * Math.sin(this.t * 1.7); this.shake.y = 7 * u * s * Math.sin(this.t * 2.3);
     this.g.clear();
-    this.parts = this.parts.filter((p) => (p.life -= realDt) > 0);
+    let n = 0; // compactage sur place (pas de nouveau tableau à chaque image)
+    for (const p of this.parts) if ((p.life -= realDt) > 0) this.parts[n++] = p;
+    this.parts.length = Math.min(n, 220);
     for (const p of this.parts) {
       p.x += p.vx * realDt; p.y += p.vy * realDt;
       if (p.kind === 'paper') {

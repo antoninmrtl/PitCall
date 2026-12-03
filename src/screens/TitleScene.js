@@ -1,11 +1,11 @@
 // Accueil : une vraie course de démo tourne sur le circuit (caméra TV), le titre et les boutons dessous.
 import { createRace, step } from '../core/race.js';
-import { buildTrack } from '../core/track.js';
+import { buildTrack, speedProfile, TRACK_IDS } from '../core/track.js';
 import { createSeason, seasonOver } from '../core/season.js';
 import { makeRng } from '../core/rng.js';
 import { G, loadGame, saveGame } from '../game/state.js';
 import { routeCameras, buildStage, onResize } from '../scenes/stage.js';
-import { Layer, text, button, iconButton, ICONS } from '../scenes/ui.js';
+import { Layer, text, button, iconButton, ICONS, italic } from '../scenes/ui.js';
 import { UI, TEAMS } from '../scenes/art.js';
 import { PLAYER } from '../core/race.js';
 import * as sfx from '../platform/audio.js';
@@ -19,7 +19,8 @@ export class TitleScene extends Phaser.Scene {
 
   create() {
     this.cfg = G.cfg;
-    this.track ||= buildTrack();
+    this.track = buildTrack(TRACK_IDS[Math.floor(Math.random() * TRACK_IDS.length)]);
+    this.profile = speedProfile(this.track);
     loadGame();
     routeCameras(this);
     this.newDemo();
@@ -34,6 +35,7 @@ export class TitleScene extends Phaser.Scene {
 
   newDemo() {
     this.race = createRace(makeRng((Math.random() * 1e9) | 0), this.cfg, { raceIndex: 2, levels: { engine: 2, aero: 1, battery: 0, tank: 0 }, tires: ['soft', 'medium'] });
+    this.race.profile = this.profile;
     this.race.t = 0; this.acc = 0;
   }
 
@@ -47,7 +49,7 @@ export class TitleScene extends Phaser.Scene {
     // titre
     const g = layer.add(this.add.graphics().setDepth(20));
     g.fillStyle(TEAMS[PLAYER].color, 1).fillRoundedRect(R.x, R.y + 8 * u, 6 * u, 46 * u, 3 * u);
-    layer.add(text(this, R.x + 16 * u, R.y + 2 * u, 'Équipier', 46, UI.inkCss).setDepth(21));
+    layer.add(italic(text(this, R.x + 14 * u, R.y, 'Équipier', 48, UI.inkCss)).setDepth(21));
     const tag = layer.add(text(this, R.x + 16 * u, R.y + 60 * u, 'Deux voitures qui roulent seules. Toi, tu donnes les ordres, tu gères les pneus et l’énergie.', 15, '#3a3a3c').setDepth(21).setWordWrapWidth(R.w - 16 * u).setLineSpacing(2));
     // boutons
     const list = [];
