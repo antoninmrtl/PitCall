@@ -127,7 +127,7 @@ export function step(r, dt) {
       c.puncture = true; c.attackUntil = 0;
       if (!c.pitReq && pitPossible(r, c)) c.pitReq = c.tire === 'hard' ? 'hard' : 'medium';
       ev.push({ type: 'puncture', car: c.id });
-      incident(r, ev, false);
+      incident(r, ev, false, 0.5); // une crevaison seule ne fait pas sortir la voiture de sécurité
     }
     if (c.puncture) k -= cfg.PUNCTURE_SLOW ?? 0.4;
     const ahead = onTrack[i - 1];
@@ -137,6 +137,7 @@ export function step(r, dt) {
     if (r.t < c.defendUntil) k -= cfg.DEFEND_SLOW;
     if (eco) k -= cfg.ECO_SLOW;
     c.want = c.base * k;
+    if (r.t < (c.spin || 0)) c.want = c.base * 0.3; // tête-à-queue : on repart doucement
     if (r.sc) { const a = onTrack[i - 1]; c.want = Math.min(c.want, c.base * (a && a.s - c.s > cfg.MIN_GAP + 5 ? 0.97 : 0.72)); } // on se regroupe derrière
     // casse moteur : seulement après le voyant (HEAT_WARN < HEAT_RISK)
     if (c.heat > cfg.HEAT_RISK && rng() < (c.heat - cfg.HEAT_RISK) * cfg.FAIL_RATE * dt) {
@@ -182,6 +183,11 @@ export function step(r, dt) {
     const gap = f.s - b.s;
     const blocked = !!r.sc || r.t < f.defendUntil || r.t < (b.noPassUntil || 0);
     if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked) b.pass += (b.want - f.want) * dt * r.passMul[b.team] * (r.t < b.attackUntil ? cfg.ATTACK_PASS : 1) * passZone(r, b.s);
+    // roue contre roue : petit risque d'accrochage, plus fort en attaque et en plein virage
+    if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked && !b.spin && r.t > 5) {
+      const risk = (cfg.CRASH_RATE ?? 0.011) * (r.t < b.attackUntil ? 2.2 : 1) * (passZone(r, b.s) < 0.8 ? 2 : 0.6);
+      if (rng() < risk * dt) crash(r, b, f, ev);
+    }
     else if (gap > cfg.MIN_GAP + 8 || blocked) b.pass = Math.max(0, b.pass - dt * 4);
     if (b.s > f.s - cfg.MIN_GAP) {
       if (b.pass >= cfg.PASS_NEED) { // dépassement
@@ -243,12 +249,12 @@ export function teamPoints(r) {
 }
 
 /** Incident (casse, crevaison) : trop d'incidents d'un coup, ou une voiture arrêtée → voiture de sécurité 8 s. */
-function incident(r, ev, stopped) {
-  r.incidents = (r.incidents || []).filter((t) => r.t - t < 25);
-  r.incidents.push(r.t);
+function incident(r, ev, stopped, weight = 1) {
+  r.incidents = (r.incidents || []).filter((x) => r.t - x.t < 25);
+  r.incidents.push({ t: r.t, w: weight });
   const lead = Math.max(...r.cars.filter(running).map((c) => c.s));
   if (r.sc || r.t < 8 || r.t < (r.scCool || 0) || r.total - lead < r.cfg.LAP * 1.2) return;
-  if (r.incidents.length >= 2 || (stopped && r.rng() < 0.5)) {
+  if (r.incidents.reduce((a, x) => a + x.w, 0) >= 2 || (stopped && r.rng() < 0.5)) {
     r.sc = { until: r.t + 8 }; r.scCool = r.t + 30;
     for (const c of r.cars) { c.attackUntil = 0; c.defendUntil = 0; }
     ev.push({ type: 'scStart' });
@@ -259,3 +265,13 @@ function incident(r, ev, stopped) {
 function pfAt(r, s) { const p = r.profile; return p ? p[Math.floor((mod(s, r.cfg.LAP) / r.cfg.LAP) * p.length) % p.length] : 1; }
 /** On double surtout dans les lignes droites et au freinage, peu en plein virage. */
 function passZone(r, s) { return r.profile ? Math.max(0.45, Math.min(1.6, 1 + (pfAt(r, s) - 1) * 9)) : 1; }
+
+/** Accrochage entre b (derrière) et f : tête-à-queue, parfois abandon (accident). */
+function crash(r, b, f, ev) {
+  const out = r.rng() < 0.22;
+  b.spin = r.t + 2.4; b.pass = 0; b.attackUntil = 0;
+  if (r.rng() < 0.4) f.spin = r.t + 1.5;
+  if (out) { b.out = true; b.crashed = true; b.pitReq = null; b.ecoUntil = b.defendUntil = 0; }
+  ev.push({ type: 'crash', car: b.id, other: f.id, out });
+  incident(r, ev, out);
+}

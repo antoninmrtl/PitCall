@@ -3,6 +3,7 @@
 import { PLAYER, standings, running, ORDER_COST } from '../core/race.js';
 import { TIRES } from '../core/config.js';
 import { TEAMS, UI } from './art.js';
+import { G } from '../game/state.js';
 import { text, card, iconButton, ICONS, fr, place, slant, italic } from './ui.js';
 import { tireChip } from './blocks.js';
 import { isMuted, setMuted } from '../platform/audio.js';
@@ -15,7 +16,8 @@ const ATK_CSS = '#d95a00', DEF_CSS = '#1d8aa8';
 /** Ce que vit une voiture du joueur en ce moment, et l'ordre conseillé. */
 export function carHint(r, c, ranked = standings(r)) {
   const cfg = r.cfg, i = ranked.indexOf(c), ahead = ranked[i - 1], behind = ranked[i + 1];
-  if (c.out) return { text: 'Casse moteur', color: UI.redCss };
+  if (c.out) return { text: c.crashed ? 'Accident' : 'Casse moteur', color: UI.redCss };
+  if (r.t < (c.spin || 0)) return { text: 'Tête-à-queue !', color: UI.redCss };
   if (c.finished) return { text: `Arrivée : ${place(c.finished)}`, color: UI.inkCss };
   if (c.puncture && !c.pit) return { text: c.pitReq ? 'Crevaison : au stand' : 'Crevaison !', color: UI.redCss };
   if (c.pit) return { text: c.pit.phase === 'stop' ? 'Arrêt au stand' : 'Voie des stands', color: '#5e5ce6' };
@@ -117,7 +119,7 @@ export class RaceHud {
     g.clear();
     // barre du haut
     const laps = Math.round(r.total / cfg.LAP), lap = Math.min(laps, Math.max(1, Math.floor(Math.max(0, ...mine.map((c) => c.s)) / cfg.LAP) + 1));
-    const label = r.sc ? 'Voiture de sécurité' : time < (this.camUntil || 0) ? this.camName : L.cw < 360 ? `Tour ${lap}/${laps}` : `Course ${s.raceNo}/${cfg.RACES} · Tour ${lap}/${laps}`;
+    const label = r.sc ? 'Voiture de sécurité' : time < (this.camUntil || 0) ? this.camName : L.cw < 360 ? `Tour ${lap}/${laps}` : `${G.mode === 'daily' ? 'Défi du jour' : G.mode === 'quick' ? 'Course rapide' : `Course ${s.raceNo}/${cfg.RACES}`} · Tour ${lap}/${laps}`;
     this.topT.setText(label);
     const tw = Math.min(this.topMaxW, this.topT.width + 34 * u);
     this.topG.clear();

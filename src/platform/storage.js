@@ -29,3 +29,6 @@ export function addMedals(ids) {
   if (fresh.length) set('equipier.medailles', JSON.stringify([...have, ...fresh]));
   return fresh;
 }
+// défi du jour : meilleur score du jour { day, best }
+export function loadDaily(day) { try { const d = JSON.parse(get('equipier.defi')); return d && d.day === day ? d.best : null; } catch { return null; } }
+export function saveDaily(day, pts) { const b = loadDaily(day); if (b === null || pts > b) { set('equipier.defi', JSON.stringify({ day, best: pts })); return true; } return false; }

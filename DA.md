@@ -1,8 +1,10 @@
 # Équipier : direction artistique
 
-- **Interface** : style appli iOS (fond #f2f2f7, cartes blanches groupées, séparateurs décalés, boutons de 44 px et plus, onglets segmentés), police Barlow Semi Condensed 600 copiée dans le jeu, aucun emoji.
-- **Circuit** : vu d'avion, pelouse tondue en bandes, asphalte gris, vibreurs rouges et blancs, damier de départ, voie des stands plus claire avec les garages des trois écuries.
-- **Écuries** : toi en orange (#FF7A1A), Azur en bleu, Prune en violet. Pastilles A / B orange au-dessus de tes voitures.
-- **Ordres** : Attaque orange (flammes, lignes de vitesse, coup de zoom), Défense bleu-vert (bouclier derrière la voiture), Éco vert, Stand indigo (#5E5CE6).
-- **Caméras** : TV (suit la bagarre la plus proche de tes voitures), vue d'ensemble, suivi A, suivi B, poursuite (la piste tourne autour de A).
-- **Fêtes** : podium, confettis, fanfare ; coupe or, argent ou bronze en fin de saison.
+- **Ton** : habillage de course télévisée, pas d'appli générique. Boutons en parallélogramme penché (`slant`), cartes aux coins coupés avec une ombre dure décalée, bandeau de titre coupé en biais avec une bande jaune, titres en italique, pas de libellés en majuscules. Aucun emoji.
+- **Couleurs** : fond #e6ebf2, encre #1d2230, gris #737b8c, jaune signal #ffd23f, asphalte #2a2f3c. Police Barlow Semi Condensed 600 copiée dans le jeu.
+- **Circuits** (4) : Val d'Ombre, Port-Azur et Anneau Nord (vibreurs bleu et jaune), Les Crêtes (herbe olive). Rayon de virage minimal imposé (plus de pointes). Tribune sur la ligne droite la plus dégagée, spectateurs derrière les barrières, arbres, bacs à sable, gomme sur la trajectoire, grille et damier.
+- **Stands** : voie couleur asphalte qui rejoint la piste, muret, bâtiment des garages aux portes de la couleur des écuries, emplacements peints.
+- **Décor vivant** : postes de commissaires (drapeau jaune près d'un accident ou pendant la voiture de sécurité, vert ensuite), voiture de sécurité avec gyrophare.
+- **Voitures** : monoplaces détaillées (pneus, fond plat, pontons, ailerons, casque). Toi orange à flèche noire, Azur bleu à bande blanche et nez rouge, Prune violet à chevrons jaunes.
+- **Caméras** : TV, vue d'ensemble, suivi A, suivi B, poursuite, tête de course, bagarre, bord de piste, hélico, réalisateur (change de plan toutes les 5 s).
+- **Fêtes** : podium, confettis, fanfare ; médailles ; coupe or, argent ou bronze en fin de saison.

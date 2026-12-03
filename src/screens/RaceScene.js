@@ -29,7 +29,7 @@ export class RaceScene extends Phaser.Scene {
     routeCameras(this);
     const s = G.season;
     this.raceNo = s.raceIndex + 1;
-    this.race = G.race = createRace(makeRng((Math.random() * 1e9) | 0), this.cfg, raceSetup(s));
+    this.race = G.race = createRace(makeRng(G.mode === 'daily' ? G.seed : (Math.random() * 1e9) | 0), this.cfg, raceSetup(s));
     this.race.profile = this.profile;
     applyEvent(this.race, s.event);
     this.rivalId = s.rival?.id ?? null; this.attacks = 0;
@@ -82,7 +82,7 @@ export class RaceScene extends Phaser.Scene {
     ], { anim });
   }
   togglePause() {
-    if (this.phase === 'done') return;
+    if (this.phase === 'done' && !this.paused) return;
     this.paused = !this.paused;
     if (this.paused) sfx.setEngine(0);
     this.showPause(true);
@@ -219,6 +219,12 @@ export class RaceScene extends Phaser.Scene {
       this.juice.feedback(c.team === PLAYER ? 'medium' : 'small', sp(c.id).x, sp(c.id).y, [0x1c1c1e, 0x3a3a3c, 0xffffff]);
       this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, 'Crevaison !', UI.redCss, 18, 700);
       if (c.team === PLAYER) sfx.lostSound();
+    } else if (e.type === 'crash') {
+      const c = r.cars[e.car], mine = c.team === PLAYER || r.cars[e.other].team === PLAYER;
+      this.juice.feedback(mine ? 'medium' : 'small', sp(c.id).x, sp(c.id).y, [0x1d2230, 0xffffff, 0xff9500]);
+      this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, e.out ? 'Accident !' : 'Tête-à-queue', UI.redCss, 18, 700);
+      this.juice.trauma = Math.min(1, this.juice.trauma + (mine ? 0.35 : 0.15));
+      if (mine) sfx.lostSound();
     } else if (e.type === 'scStart') {
       sfx.denySound(); this.juice.trauma = Math.min(1, this.juice.trauma + 0.15);
     } else if (e.type === 'scEnd') {

@@ -4,6 +4,7 @@ import { buildTrack, speedProfile, TRACK_IDS } from '../core/track.js';
 import { createSeason, seasonOver } from '../core/season.js';
 import { makeRng } from '../core/rng.js';
 import { G, loadGame, saveGame } from '../game/state.js';
+import { startSingle, dailySeed } from '../game/modes.js';
 import { routeCameras, buildStage, onResize } from '../scenes/stage.js';
 import { Layer, text, button, iconButton, ICONS, italic } from '../scenes/ui.js';
 import { UI, TEAMS } from '../scenes/art.js';
@@ -21,7 +22,7 @@ export class TitleScene extends Phaser.Scene {
     this.cfg = G.cfg;
     this.track = buildTrack(TRACK_IDS[Math.floor(Math.random() * TRACK_IDS.length)]);
     this.profile = speedProfile(this.track);
-    loadGame();
+    G.mode = 'season'; loadGame(); // retour d'une course rapide : on relit la vraie saison
     routeCameras(this);
     this.newDemo();
     this.confirmUntil = 0;
@@ -41,7 +42,7 @@ export class TitleScene extends Phaser.Scene {
 
   build() {
     // accueil : le circuit prend toute la place laissée par le titre et les boutons
-    const contentH = (G.season ? 290 : 230);
+    const contentH = (G.season ? 350 : 290);
     buildStage(this, this.race, 'tv', (L) => { if (L.portrait) { L.track.h = L.h - L.m * 2 - contentH * L.u; L.strip.y = L.track.y + L.track.h + 14 * L.u; } });
     const L = this.L, u = L.u, layer = (this.ui = new Layer());
     const R = L.portrait ? { x: L.strip.x, y: L.strip.y, w: L.strip.w, h: L.h - L.strip.y - L.m } : { x: L.strip.x, y: Math.max(L.m, (L.h - contentH * u) / 2), w: L.strip.w, h: L.h - 2 * L.m };
@@ -65,7 +66,12 @@ export class TitleScene extends Phaser.Scene {
       if (i === 0) this.primary = () => btn.tap();
       return btn;
     });
-    y += list.length * (bh + 10 * u) + 4 * u;
+    y += list.length * (bh + 10 * u);
+    // course rapide et défi du jour : côte à côte
+    const hw = (R.w - 10 * u) / 2, best = store.loadDaily(dailySeed());
+    button(this, layer, { x: R.x, y, w: hw, h: 46 * u, label: 'Course rapide', kind: 'tint', color: 0x2e6bff, size: 16, depth: 22, onTap: () => { sfx.unlockAudio(); startSingle(false); this.scene.start('race'); } });
+    button(this, layer, { x: R.x + hw + 10 * u, y, w: hw, h: 46 * u, label: best === null ? 'Défi du jour' : `Défi du jour · ${best} pts`, kind: 'tint', color: 0x8c4fe0, size: 16, depth: 22, onTap: () => { sfx.unlockAudio(); startSingle(true); this.scene.start('race'); } });
+    y += 46 * u + 4 * u;
     layer.add(text(this, R.x, y + 14 * u, `Record ${store.loadBest()} pts · ${store.loadTitles()} titre${store.loadTitles() > 1 ? 's' : ''}`, 13, UI.softCss, [0, 0.5]).setDepth(21));
     layer.add(text(this, L.w - 6 * u, L.h - 4 * u, `v${VERSION}`, 11, UI.softCss, [1, 1]).setDepth(30));
     const snd = iconButton(this, layer, R.x + R.w - 18 * u, y + 14 * u, 17 * u, ICONS.sound(sfx.isMuted), () => { sfx.setMuted(!sfx.isMuted()); snd.redraw(); });

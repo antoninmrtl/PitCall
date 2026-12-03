@@ -124,7 +124,8 @@ export class RaceView {
       const dx = Math.cos(p.angle), dy = Math.sin(p.angle);
       const tilt = dt > 0 ? Math.max(-0.35, Math.min(0.35, -(sp.vl - (sp.vlPrev ?? sp.vl)) / dt * 0.08)) : 0; // braque en changeant de file
       sp.vlPrev = sp.vl;
-      const wob = c.puncture && !c.pit ? Math.sin(time / 45 + c.id) * 0.08 : 0; // pneu crevé : la voiture tangue
+      let wob = c.puncture && !c.pit ? Math.sin(time / 45 + c.id) * 0.08 : 0; // pneu crevé : la voiture tangue
+      if (r.t < (c.spin || 0)) { wob += (c.spin - r.t) * 5.5; if (Math.random() < 0.6) juice.puff(p.x, p.y); } // tête-à-queue
       sp.car.setPosition(p.x, p.y).setRotation(p.angle + Math.PI / 2 + tilt + wob);
       sp.shadow.setPosition(p.x + 1.5 * u, p.y + 2 * u).setRotation(p.angle + Math.PI / 2 + tilt);
       if (!c.finished || c.v > 3) this.trail(c);
