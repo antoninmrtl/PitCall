@@ -1,7 +1,7 @@
 // Garage, avant chaque course : pneus de départ, améliorations, sponsor. Puis départ.
 import { MenuScene } from '../scenes/MenuScene.js';
 import { buildScreen } from '../scenes/screen.js';
-import { buttons } from '../scenes/sheet.js';
+import { buttons, para } from '../scenes/sheet.js';
 import { tirePicker, upgradeRows, choiceRows, sponsorItems } from '../scenes/blocks.js';
 import { TEAMS } from '../scenes/art.js';
 import { buyUpgrade, sponsorOffers } from '../core/season.js';
@@ -29,6 +29,7 @@ export class GarageScene extends MenuScene {
       kicker: `Saison ${s.year} · avant la course ${s.raceIndex + 1}/${cfg.RACES}`, title: 'Garage', sub: `Budget : ${s.money} €`, tint: TEAMS[PLAYER].color,
       right: this.link('Classements', () => this.scene.start('standings', { back: 'garage' })),
       blocks: [
+        ...(s.year === 1 && s.raceIndex === 0 ? [para(this, L, 'Avant chaque course : choisis les pneus de départ, achète une amélioration si tu peux, prends un sponsor. Puis Départ.', 14, '#3a3a3c', 3)] : []),
         tirePicker(this, L, s, (slot) => { s.tires[slot] = CYCLE[s.tires[slot]]; lightBeep(); saveGame(); this.build(); }),
         upgradeRows(this, L, s, keys.slice(0, 2), buy),
         upgradeRows(this, L, s, keys.slice(2), buy),
