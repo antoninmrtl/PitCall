@@ -77,10 +77,10 @@ for (const name of Object.keys(strategies).filter((n) => !process.env.S || proce
   const avg = (f) => res.reduce((s, x) => s + f(x), 0) / N;
   console.log(`${name.padEnd(32)} | ${avg((x) => x.pts).toFixed(1).padStart(13)} | ${(avg((x) => (x.rank === 1 ? 1 : 0)) * 100).toFixed(0).padStart(5)} % | ${avg((x) => x.rank).toFixed(2).padStart(10)} | ${avg((x) => x.broken).toFixed(2).padStart(13)} | ${avg((x) => x.pits).toFixed(1)}`);
 }
-// durée d'une course
-const r = createRace(makeRng(1), CONFIG, { raceIndex: 0, levels: { engine: 0, aero: 0, battery: 0, tank: 0 } });
-while (!r.over) step(r, DT);
-console.log(`\nDurée d'une course : ${r.t.toFixed(0)} s`);
+// durée moyenne d'une course (10 graines, stratégie « ne rien faire »)
+let dur = 0;
+for (let i = 1; i <= 10; i++) { const r = createRace(makeRng(i), CONFIG, { raceIndex: 2, levels: { engine: 0, aero: 0, battery: 0, tank: 0 } }); while (!r.over && r.t < 300) step(r, DT); dur += r.t / 10; }
+console.log(`\nDurée moyenne d'une course : ${dur.toFixed(0)} s`);
 
 // Intersaison : CAREER=1 node tools/simulate.js 40  → 4 saisons à la suite avec Stratège, pour chaque choix de l'intersaison
 if (process.env.CAREER) {

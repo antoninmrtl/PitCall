@@ -1,9 +1,9 @@
 // Tous les réglages d'ÉQUIPIER. Une valeur gêne → une ligne ici, puis `node tools/simulate.js`.
 export const CONFIG = {
   // course
-  LAP: 600, LAPS: 5,           // mètres par tour, nombre de tours (~95 s)
+  LAP: 560, LAPS: 5,           // mètres par tour, nombre de tours (~95 s)
   TEAMS: 3, PER_TEAM: 2,
-  BASE_SPEED: 33.5,             // m/s de ton écurie au départ de la saison
+  BASE_SPEED: 33.6,             // m/s de ton écurie au départ de la saison
   RIVAL_SPEED: [33.36, 33.52],   // m/s des deux écuries rivales à la 1re course
   RIVAL_GROWTH: 0.18,         // les rivales gagnent ça à chaque course de la saison
   YEAR_GROWTH: 0.3,           // … et ça à chaque nouvelle saison (tu gardes une partie de ton garage)
@@ -30,7 +30,7 @@ export const CONFIG = {
   // pneus : grip = bonus de vitesse neuf, life = secondes avant d'être « usés » (30 % de gomme)
   WORN: 0.3, WORN_MALUS: 0.12, ATTACK_WEAR: 1.1, PUNCTURE_AT: 0.12, PUNCTURE_RATE: 0.25, PUNCTURE_SLOW: 0.4, // sous 30 % de gomme : jusqu'à -12 % de vitesse
   // stand : la voie des stands longe la ligne droite de départ (40 m avant, 40 m après)
-  PIT_IN: 40, PIT_OUT: 40, PIT_SPEED: 0.7, STOP_TIME: 1.2, BOX_GAP: 10, PIT_COOL: 0.3,
+  PIT_IN: 40, PIT_OUT: 40, PIT_SPEED: 0.7, STOP_TIME: 1, BOX_GAP: 10, PIT_COOL: 0.3,
   // moteur : chaleur 0..1. Attaque +0,15, Défense +0,06, refroidit de 0,035/s. Voyant à 0,7 ;
   // au-delà de 0,8, risque de casse (abandon) qui grimpe vite. Jamais de casse sans voyant allumé avant.
   HEAT_ATTACK: 0.15, HEAT_DEFEND: 0.06, HEAT_DECAY: 0.035, HEAT_WARN: 0.7, HEAT_RISK: 0.8, FAIL_RATE: 1.2,
@@ -40,13 +40,15 @@ export const CONFIG = {
   POINTS: [10, 7, 5, 3, 2, 1], // points par place
   MONEY_PER_POINT: 10, MONEY_PER_PASS: 4,
   UPGRADE_MAX: 5,
+  // intersaison : part du garage gardée de base / avec le Bureau d'études, talent par Stage de pilotage (cumulatif), argent du Gros sponsor
+  CARRY: 0.6, RND_KEEP: 1, STAGE: 0.1, BIG_SPONSOR: 600,
   UPGRADE_COST: [40, 70, 110, 160, 220],
 };
 
 export const TIRES = {
-  soft: { name: 'Tendre', short: 'T', grip: 0.05, life: 24, color: 0xff3b30 },
-  medium: { name: 'Médium', short: 'M', grip: 0.025, life: 56, color: 0xffcc00 },
-  hard: { name: 'Dure', short: 'D', grip: -0.012, life: 110, color: 0xf2f2f2 },
+  soft: { name: 'Tendre', short: 'T', grip: 0.045, life: 24, color: 0xff3b30 },
+  medium: { name: 'Médium', short: 'M', grip: 0.02, life: 50, color: 0xffcc00 },
+  hard: { name: 'Dure', short: 'D', grip: -0.03, life: 70, color: 0xf2f2f2 },
 };
 
 // Améliorations du garage : par niveau.
