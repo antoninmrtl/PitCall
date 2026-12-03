@@ -101,24 +101,28 @@ function stepSafetyCar(r, dt) {
   const lead = standings(r).find((c) => running(c) && !c.pit);
   let tv = 0;
   if (r.sc && lead) {
-    if (S.state !== 'lead') { S.state = 'lead'; S.inPit = true; S.lane = true; S.m = Math.min(S.m, cfg.PIT_OUT - 6); }
+    if (S.state !== 'lead') {
+      if (S.state === 'park') { S.inPit = true; S.lane = true; S.m = Math.min(S.m, cfg.PIT_OUT - 6); }
+      else if (pmod(r, S.m) < -cfg.PIT_IN || pmod(r, S.m) >= cfg.PIT_OUT) { S.inPit = false; S.lane = false; } // rappelée en piste : elle y reste
+      S.state = 'lead';
+    }
     if (S.inPit) { // attend au bout de la voie des stands que le premier arrive
       const toExit = pmod(r, cfg.PIT_OUT - mod(lead.s, LAP));
-      tv = toExit > 30 && toExit < 140 ? 26 : 0;
+      tv = toExit > 30 && toExit < 260 ? 26 : 0; // sort dès que le premier n'est pas trop loin
       if (tv === 0 && S.v < 0.5) S.v = 0;
       if (pmod(r, S.m) >= cfg.PIT_OUT - 6 && tv === 0) { S.m = cfg.PIT_OUT - 6; }
       if (pmod(r, S.m) >= cfg.PIT_OUT) { S.inPit = false; S.lane = false; }
     } else {
       const d = scAhead(r, lead);
       if (d > 0 && d < 30 && !r.sc.caught) r.sc.caught = r.t;
-      tv = d < 0 ? 60 : d > 18 ? lead.v * 0.45 : lead.base * 0.6;
+      tv = d < 0 ? 60 : d > 18 ? lead.base * 0.45 : lead.base * 0.62;
     }
   } else if (S.state === 'lead' || S.state === 'home') { // s'en va devant puis rentre aux stands
     S.state = 'home';
     const p = pmod(r, S.m);
     if (S.inPit || (p >= -cfg.PIT_IN && p < SC_PARK)) { S.lane = true; S.inPit = true; }
     const toPark = mod(SC_PARK - S.m, LAP);
-    tv = S.inPit ? Math.min(22, Math.sqrt(2 * 10 * toPark) + 0.5) : 55;
+    tv = S.inPit ? Math.min(22, Math.sqrt(2 * 10 * toPark) + 0.5) : 42;
     if (S.inPit && (toPark < 0.6 || toPark > LAP - 5)) { S.state = 'park'; S.m = SC_PARK; S.v = 0; tv = 0; }
   }
   if (S.state === 'park') { S.lane = true; S.inPit = true; }
@@ -195,7 +199,7 @@ export function step(r, dt) {
     c.want = c.base * k;
     if (r.t < (c.hitUntil || 0)) c.want *= 0.8;
     if (r.t < (c.spin || 0)) c.want = c.base * 0.3; // tête-à-queue : on repart doucement
-    if (r.sc) { const a = onTrack[i - 1]; c.want = Math.min(c.want, c.base * (a && a.s - c.s > cfg.MIN_GAP + 5 ? 0.97 : 0.72)); } // on se regroupe derrière
+    if (r.sc) { const a = onTrack[i - 1]; c.want = Math.min(c.want, c.base * (!a || a.s - c.s > cfg.MIN_GAP + 5 ? 0.97 : 0.72)); } // on se regroupe derrière ; le premier rejoint la voiture de sécurité
     // casse moteur : seulement après le voyant (HEAT_WARN < HEAT_RISK)
     if (c.heat > cfg.HEAT_RISK && rng() < (c.heat - cfg.HEAT_RISK) * cfg.FAIL_RATE * dt) {
       c.out = true; c.attackUntil = c.defendUntil = c.ecoUntil = 0; c.pitReq = null;
@@ -218,7 +222,7 @@ export function step(r, dt) {
     else if (a && pf < 0.92 && a.s - c.s < 14) target *= 0.985; // air sale : collé derrière, on perd de l'appui en virage
     // personne ne double la voiture de sécurité : on reste derrière elle
     const S = r.scCar;
-    if (r.sc && S && S.state === 'lead' && !S.inPit) { const d = scAhead(r, c); if (d > 0 && d < 45) target = Math.min(target, S.v + (d - cfg.MIN_GAP * 1.6) * 1.2); }
+    if (S && S.state !== 'park' && !S.inPit) { const d = scAhead(r, c); if (d > 0 && d < 45) target = Math.min(target, S.v + (d - cfg.MIN_GAP * 1.6) * 1.2); }
     if (a && !a.pit && running(a) && start >= 1 && c.duel !== a.id && a.duel !== c.id) { const gap = a.s - c.s; if (gap < cfg.MIN_GAP + 8) target = Math.min(target, a.v + (gap - cfg.MIN_GAP + 0.6) * 1.3); }
     c.v = start < 1 ? target : Math.max(0, c.v + Math.max(-20 * dt, Math.min(12 * dt * (1.3 - c.v / (c.base * 1.6)), target - c.v)));
     c.s += c.v * dt;
@@ -252,7 +256,7 @@ export function step(r, dt) {
     if (c.pitReq && r.t > 4 && c.s + cfg.PIT_IN < r.total) {
       const lp = mod(c.s, cfg.LAP);
       if (lp >= cfg.LAP - cfg.PIT_IN && lp < cfg.LAP - cfg.PIT_IN + c.v * dt + 1) {
-        const stopAt = c.s + (cfg.LAP - lp) + (c.team - 1) * cfg.BOX_GAP;
+        const stopAt = c.s + (cfg.LAP - lp) + (c.team - 1) * cfg.BOX_GAP - c.slot * 4; // les deux voitures d'une écurie ne s'empilent pas
         c.pit = { phase: 'in', compound: c.pitReq, stopAt, exitAt: c.s + (cfg.LAP - lp) + cfg.PIT_OUT, until: 0 };
         // un ordre encore actif est remboursé au prorata (sinon l'énergie part pour rien)
         const left = (until, kind) => Math.max(0, until - r.t) / (kind === 'attack' ? cfg.ATTACK_TIME : cfg.DEFEND_TIME) * ORDER_COST(cfg, kind, c);
@@ -285,13 +289,13 @@ export function step(r, dt) {
     const blocked = !!r.sc || r.t < f.defendUntil || r.t < (b.noPassUntil || 0);
     if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked) b.pass += (b.want - f.want) * dt * r.passMul[b.team] * (r.t < b.attackUntil ? cfg.ATTACK_PASS : 1) * passZone(r, b.s);
     // roue contre roue : petit risque d'accrochage, plus fort en attaque et en plein virage
-    if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked && !b.spin && r.t > 5) {
+    if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked && r.t > (b.spin || 0) && r.t > 5) {
       const risk = (cfg.CRASH_RATE ?? 0.011) * (r.t < b.attackUntil ? 2.2 : 1) * (passZone(r, b.s) < 0.8 ? 2 : 0.6);
       if (rng() < risk * dt) crash(r, b, f, ev);
     }
     if (gap > cfg.MIN_GAP + 8 || blocked || b.want <= f.want) b.pass = Math.max(0, b.pass - dt * (b.want <= f.want ? 1.5 : 4));
     if (b.s > f.s - cfg.MIN_GAP && b.pass >= cfg.PASS_NEED && b.duel == null) { b.duel = f.id; b.duelUntil = r.t + 3.5; ev.push({ type: 'duel', car: b.id, over: f.id }); } // il déboîte
-    else if (gap < 3) { b.s = f.s - 3; b.v = Math.min(b.v, f.v); } // jamais l'un dans l'autre
+    else if (gap < 3) { b.s -= Math.min(3 - gap, 25 * dt); b.v = Math.min(b.v, f.v); } // jamais l'un dans l'autre (recalage doux)
   }
   // décalage visuel : la voiture qui attaque se met à côté
   for (const c of r.cars) c.lane += ((c.duel != null || c.pass > 0.5 || r.t < (c.laneUntil || 0) ? 1 : 0) - c.lane) * Math.min(1, dt * 4);

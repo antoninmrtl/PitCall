@@ -29,6 +29,7 @@ export function carHint(r, c, ranked = standings(r)) {
   if (c.temp > 0.9) return { text: 'Pneus en surchauffe', color: UI.redCss, suggest: 'eco' };
   if (c.temp < 0.35 && r.t > 3) return { text: 'Pneus froids', color: '#2e6bff' };
   if (c.tread < 0.15 && r.total - c.s > cfg.LAP * 0.3) return { text: 'Risque de crevaison', color: UI.redCss, suggest: 'pit' };
+  if (c.tread < 0.45 && c.tread >= cfg.WORN && !c.pitReq && r.total - c.s > cfg.LAP * 1.3) return { text: `Gomme ${Math.round(c.tread * 100)} % : stand conseillé`, color: '#b36b00', suggest: 'pit' };
   if (c.tread < cfg.WORN && r.total - c.s > cfg.LAP * 0.6) return { text: 'Pneus usés : stand', color: UI.redCss, suggest: 'pit' };
   if (r.t < c.ecoUntil) return { text: `Économie ${fr(c.ecoUntil - r.t)} s`, color: '#1f8a3c' };
   if (behind && running(behind) && !behind.pit && behind.team !== PLAYER && r.t < behind.attackUntil && c.s - behind.s < cfg.MIN_GAP + 6)

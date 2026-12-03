@@ -47,7 +47,8 @@ export class PodiumScene extends MenuScene {
     if (res.rival) money.push({ left: `Rival ${DRIVERS[res.rival.id].split(' ')[0]}`, right: res.rival.beaten ? `Battu · +${res.rival.pay} €` : 'Devant toi', rightColor: res.rival.beaten ? UI.greenCss : UI.softCss });
     const medals = (res.medals || []).map((id) => ({ title: medalById(id).name, desc: medalById(id).desc, dot: 0xf5c242, right: 'Nouveau', rightColor: '#c9971a' }));
     if (G.mode === 'daily' && !this.args.back) { // défi du jour : score = points de l'écurie
-      this.dailyRecord = saveDaily(dailySeed(), res.pts[PLAYER]);
+      if (!res.dailySaved) { res.dailySaved = true; res.dailyRecord = saveDaily(dailySeed(), res.pts[PLAYER]); } // une seule fois, même si l'écran est redessiné
+      this.dailyRecord = res.dailyRecord;
     }
     const last = seasonOver(s);
     buildScreen(this, L, {

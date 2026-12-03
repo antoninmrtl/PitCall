@@ -47,7 +47,7 @@ export class RaceScene extends Phaser.Scene {
     kb.on('keydown-M', () => sfx.setMuted(!sfx.isMuted()));
     kb.on('keydown-C', () => this.nextCamera());
     kb.on('keydown-ENTER', () => this.primary?.());
-    this.input.on('pointerdown', () => { sfx.unlockAudio(); this.launchTap(); });
+    this.input.on('pointerdown', (p, over) => { sfx.unlockAudio(); if (!over?.length) this.launchTap(); }); // un bouton touché n'est pas un départ
     kb.on('keydown-SPACE', () => this.launchTap());
     const away = () => { if (window.__noAutoPause) return; if (!this.paused && this.phase !== 'done') this.pause(); sfx.setEngine(0); };
     const vis = () => { if (document.hidden) away(); };
@@ -97,6 +97,7 @@ export class RaceScene extends Phaser.Scene {
   // ---------- stand ----------
   openPit(slot, auto = false) {
     sfx.unlockAudio();
+    if (this.phase !== 'race') return; // pas de stand pendant les feux
     const c = this.race.cars.find((x) => x.team === PLAYER && x.slot === slot);
     if (!c || c.out || c.finished) { sfx.denySound(); return; }
     this.pitPanel?.destroy();
@@ -141,7 +142,7 @@ export class RaceScene extends Phaser.Scene {
     const str = this.tuto?.queue.shift();
     if (!str) { this.toastObj = null; return; }
     const L = this.L, u = L.u, box = L.track;
-    const t = text(this, box.x + box.w / 2, box.y + box.h - 16 * u, str, 15, '#fff', [0.5, 1]).setDepth(31).setWordWrapWidth(box.w - 56 * u).setAlign('center');
+    const t = text(this, box.x + box.w / 2, box.y + box.h - 52 * u, str, 15, '#fff', [0.5, 1]).setDepth(31).setWordWrapWidth(box.w - 56 * u).setAlign('center');
     const g = this.add.graphics().setDepth(30);
     g.fillStyle(UI.ink, 0.88).fillRoundedRect(t.x - t.width / 2 - 14 * u, t.y - t.height - 10 * u, t.width + 28 * u, t.height + 20 * u, 14 * u);
     this.toastObj = { t, g };
@@ -186,23 +187,23 @@ export class RaceScene extends Phaser.Scene {
     if (this.launchDone || this.paused) return;
     if (this.phase === 'lights') { if (this.lightN >= 1) this.jumped = true; return; }
     if (this.phase !== 'race') return;
-    const rt = this.race.t, launch = rt < 0.22 ? 1.18 : rt < 0.4 ? 1.08 : 1;
-    this.launch(rt, launch, rt < 0.22 ? 'Départ parfait !' : rt < 0.4 ? 'Bon départ' : 'Départ lent', rt < 0.4 ? UI.greenCss : UI.softCss);
+    const rt = this.race.t, launch = rt < 0.3 ? 1.18 : rt < 0.5 ? 1.08 : 1;
+    this.launch(rt, launch, rt < 0.3 ? 'Départ parfait !' : rt < 0.5 ? 'Bon départ' : 'Départ lent', rt < 0.5 ? UI.greenCss : UI.softCss);
   }
   launch(react, mul, label, color) {
     this.launchDone = true; setLaunch(this.race, PLAYER, react, mul);
     const u = this.L.u;
     for (const c of this.race.cars) if (c.team === PLAYER) { const sp = this.view.sprites[c.id]; this.juice.pop(sp.x, sp.y - 22 * u, c.slot ? '' : label, color, 16, 600); }
-    this.hud.say(`${label} · réaction ${fr(react)} s`, true);
+    this.hud.say(this.jumped ? 'Faux départ : tu as touché trop tôt' : `${label} · réaction ${fr(react)} s`, true);
   }
 
   startLights(dt) {
     this.lightT += dt;
     const n = Math.min(5, Math.floor(this.lightT / 0.55) + 1), goAt = 5 * 0.55 + this.lightHold;
-    if (n !== this.lightN && this.lightT < 5 * 0.55) { this.lightN = n; sfx.lightBeep(); this.hud.say('Touche l’écran quand les feux s’éteignent', true); }
+    if (n !== this.lightN && this.lightT < 5 * 0.55) { this.lightN = n; sfx.lightBeep(); this.hud.say('Touche la piste au feu vert · trop tôt = faux départ', true); }
     if (this.lightT >= goAt) {
       this.phase = 'race'; sfx.goBeep(); this.view.drawLights(5, true);
-      if (this.jumped) this.launch(0, 0.72, 'Faux départ : patinage', UI.redCss);
+      if (this.jumped) this.launch(0.9, 0.72, 'Faux départ', UI.redCss); // patinage : pire qu'un départ lent
       this.time.delayedCall(700, () => this.view?.drawLights(-1));
       this.tip('go', 'Tes voitures A et B roulent seules. Toi, tu donnes les ordres.');
     } else this.view.drawLights(n, false);

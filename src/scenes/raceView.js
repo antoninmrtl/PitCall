@@ -178,9 +178,9 @@ export class RaceView {
         for (const sd of [-1, 1]) this.fx.fillStyle(0xff3b20, sp.brake).fillCircle(bx - dy * w * sd, by + dx * w * sd, this.carLen * 0.055);
       }
       if (dv < -17 && !c.pit && Math.random() < 0.4) juice.puff(back.x, back.y);
-      if (c.team === PLAYER && !c.out && !c.finished && !c.pit) { // anneau de température des pneus
-        const cold = c.temp < 0.45, hot = c.temp > 0.88;
-        this.fx.lineStyle(2 * u, cold ? 0x2e6bff : hot ? 0xff3b30 : 0x22b35e, cold || hot ? 0.8 : 0.3).strokeCircle(p.x, p.y, this.carLen * 0.62);
+      if (c.team === PLAYER && !c.out && !c.finished && !c.pit && (c.temp < 0.42 || c.temp > 0.88)) { // pneus hors fenêtre : arc fin
+        const hot = c.temp > 0.88, a0 = p.angle + Math.PI * 0.6;
+        this.fx.lineStyle(2 * u, hot ? 0xff3b30 : 0x2e6bff, 0.75).beginPath().arc(p.x, p.y, this.carLen * 0.62, a0, a0 + Math.PI * 0.8).strokePath();
       }
       if (sp.tag) sp.tag.setVisible(!(sp.tag.rival && r.t < 6)); // au départ, l'étiquette Rival cacherait la grille
       if (sp.tag && sp.tag.visible) { // étiquette A / B sur une pastille orange
