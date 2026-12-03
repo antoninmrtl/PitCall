@@ -1,7 +1,7 @@
 // Blocs des écrans pleins (podium, garage, choix) : { h, draw(x, y, w) } en px CSS, comme sheet.js.
 import { UPGRADES, TIRES } from '../core/config.js';
 import { upgradeCost, DRIVERS, sponsorById } from '../core/season.js';
-import { PLAYER } from '../core/race.js';
+import { PLAYER, TRAITS } from '../core/race.js';
 import { TEAMS, UI, makeCarTextures } from './art.js';
 import { text, card, button, place } from './ui.js';
 
@@ -87,7 +87,7 @@ export function tirePicker(scene, layer, season, onCycle) {
         layer.add(text(scene, cx + 30 * u, y + 84 * u, slot ? 'B' : 'A', 13, '#fff', [0.5, 0.5]).setDepth(4));
         const nx = cx + 58 * u, [first, last] = DRIVERS[slot].split(' ');
         layer.add(text(scene, nx, y + 12 * u, first, 16, UI.inkCss).setDepth(3));
-        layer.add(text(scene, nx, y + 31 * u, last, 13, UI.softCss).setDepth(3));
+        layer.add(text(scene, nx, y + 31 * u, TRAITS[slot] === 'fighter' ? 'Combative : Attaque à 25' : 'Régulier : pneus +15 %', 12, UI.softCss).setDepth(3).setWordWrapWidth(cw - (nx - cx) - 6 * u));
         const tg = layer.add(scene.add.graphics().setDepth(3)), comp = season.tires[slot];
         const bx = nx, by = y + 58 * u, bw = cw - (nx - cx) - 10 * u, bh = 44 * u;
         tg.fillStyle(0xf2f2f7, 1).fillRoundedRect(bx, by, bw, bh, 10 * u);

@@ -84,7 +84,7 @@ export class RaceHud {
       const bh = Math.min(46 * u, (chh - (pad + 72 * u) - pad - 6 * u) / 2), bw = (cw - 2 * pad - 6 * u) / 2;
       const by0 = cy + chh - pad - 2 * bh - 6 * u;
       C.btns = KINDS.map(([kind, label, color], k) => {
-        const b = { kind, color, cost: ORDER_COST(scene.cfg, kind), x: x + pad + (k % 2) * (bw + 6 * u), y: by0 + Math.floor(k / 2) * (bh + 6 * u), w: bw, h: bh };
+        const b = { kind, color, cost: ORDER_COST(scene.cfg, kind, { id: slot }), x: x + pad + (k % 2) * (bw + 6 * u), y: by0 + Math.floor(k / 2) * (bh + 6 * u), w: bw, h: bh };
         const two = b.cost > 0;
         b.label = o(text(scene, b.x + bw / 2, b.y + bh / 2 - (two ? 7 * u : 0), label, 15, '#fff', [0.5, 0.5]).setDepth(12));
         b.costT = two ? o(text(scene, b.x + bw / 2 + 5 * u, b.y + bh / 2 + 10 * u, String(b.cost), 11, '#fff', [0.5, 0.5]).setDepth(12)) : null;

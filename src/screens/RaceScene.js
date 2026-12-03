@@ -113,7 +113,7 @@ export class RaceScene extends Phaser.Scene {
       if (c.heat >= this.cfg.HEAT_WARN) this.tip('heat', 'Moteur trop chaud ! Encore des attaques et il peut casser. Passe en Éco.');
     } else {
       sfx.denySound();
-      if (!c.finished && !c.out && r.energy[PLAYER] < ORDER_COST(this.cfg, kind)) this.hud.denyEnergy();
+      if (!c.finished && !c.out && r.energy[PLAYER] < ORDER_COST(this.cfg, kind, c)) this.hud.denyEnergy();
     }
   }
 

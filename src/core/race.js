@@ -54,13 +54,15 @@ export function createRace(rng, cfg, setup) {
 function shuffle(a, rng) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 export const running = (c) => !c.finished && !c.out;
-export const ORDER_COST = (cfg, kind) => (kind === 'attack' ? cfg.ATTACK_COST : kind === 'defend' ? cfg.DEFEND_COST : 0);
+// Traits des pilotes (index = id de voiture) : combatif = Attaque moins chère, régulier = pneus moins usés.
+export const TRAITS = ['fighter', 'smooth', 'fighter', 'smooth', 'smooth', 'fighter'];
+export const ORDER_COST = (cfg, kind, car) => (kind === 'attack' ? cfg.ATTACK_COST - (car && TRAITS[car.id] === 'fighter' ? 5 : 0) : kind === 'defend' ? cfg.DEFEND_COST : 0);
 
 /** Ordre du joueur (ou d'une IA) : 'attack', 'defend' ou 'eco'. Renvoie true s'il a été donné. */
 export function order(r, carId, kind) {
   const c = r.cars[carId], cfg = r.cfg;
   if (!c || !running(c) || c.pit || r.over || r.t < c.readyAt) return false;
-  const cost = ORDER_COST(cfg, kind);
+  const cost = ORDER_COST(cfg, kind, c);
   if (r.energy[c.team] < cost) return false;
   r.energy[c.team] -= cost;
   c.readyAt = r.t + cfg.ORDER_COOLDOWN;
@@ -109,7 +111,7 @@ export function step(r, dt) {
     const c = onTrack[i], tire = TIRES[c.tire];
     const eco = r.t < c.ecoUntil, atk = r.t < c.attackUntil;
     c.form = clamp(c.form + (rng() * 2 - 1) * 0.6 * dt, -1, 1); // forme qui varie doucement
-    c.tread = Math.max(0, c.tread - (0.7 / tire.life) * dt * (atk ? cfg.ATTACK_WEAR : 1) * (eco ? cfg.ECO_WEAR : 1));
+    c.tread = Math.max(0, c.tread - (0.7 / tire.life) * dt * (atk ? cfg.ATTACK_WEAR : 1) * (eco ? cfg.ECO_WEAR : 1) * (TRAITS[c.id] === 'smooth' ? 0.85 : 1));
     c.heat = Math.max(0, c.heat - cfg.HEAT_DECAY * dt * (eco ? cfg.ECO_COOL : 1));
     if (eco) r.energy[c.team] = Math.min(r.energyMax[c.team], r.energy[c.team] + cfg.ECO_REGEN * dt);
     let k = 1 + c.form * cfg.NOISE + tire.grip;

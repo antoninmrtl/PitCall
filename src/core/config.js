@@ -4,7 +4,7 @@ export const CONFIG = {
   LAP: 600, LAPS: 5,           // mètres par tour, nombre de tours (~95 s)
   TEAMS: 3, PER_TEAM: 2,
   BASE_SPEED: 33,              // m/s de ton écurie au départ de la saison
-  RIVAL_SPEED: [33.2, 33.38],   // m/s des deux écuries rivales à la 1re course
+  RIVAL_SPEED: [33.36, 33.52],   // m/s des deux écuries rivales à la 1re course
   RIVAL_GROWTH: 0.18,         // les rivales gagnent ça à chaque course de la saison
   YEAR_GROWTH: 0.3,           // … et ça à chaque nouvelle saison (tu gardes une partie de ton garage)
   DRIVER_SPREAD: 0.36,         // écart de talent entre pilotes (m/s)
@@ -28,7 +28,7 @@ export const CONFIG = {
   ECO_TIME: 4, ECO_SLOW: 0.04, ECO_REGEN: 4, ECO_COOL: 4, ECO_WEAR: 0.5,
 
   // pneus : grip = bonus de vitesse neuf, life = secondes avant d'être « usés » (30 % de gomme)
-  WORN: 0.3, WORN_MALUS: 0.12, ATTACK_WEAR: 1.3, // sous 30 % de gomme : jusqu'à -12 % de vitesse
+  WORN: 0.3, WORN_MALUS: 0.12, ATTACK_WEAR: 1.1, // sous 30 % de gomme : jusqu'à -12 % de vitesse
   // stand : la voie des stands longe la ligne droite de départ (40 m avant, 40 m après)
   PIT_IN: 40, PIT_OUT: 40, PIT_SPEED: 0.7, STOP_TIME: 1.2, BOX_GAP: 10, PIT_COOL: 0.3,
   // moteur : chaleur 0..1. Attaque +0,2, Défense +0,06, refroidit de 0,035/s. Voyant à 0,7 ;
