@@ -9,6 +9,7 @@ import { computeLayout } from './layout.js';
 import { RaceView } from './raceView.js';
 import { RaceHud, carHint } from './raceHud.js';
 import { Juice } from './effects.js';
+import { CamDirector, CAMS } from './camera.js';
 import { Layer, text, place } from './ui.js';
 import { showSheet } from './sheet.js';
 import { titleBlocks, pauseBlocks, resultBlocks, garageBlocks, endBlocks } from './screens.js';
@@ -38,6 +39,9 @@ export class GameScene extends Phaser.Scene {
     const away = () => { if (this.mode === 'race' && !this.paused && this.phase !== 'done') this.pause(); sfx.setEngine(0); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
     window.addEventListener('blur', away);
+    kb.on('keydown-C', () => this.nextCamera());
+    this.camMode = store.loadCamera();
+    this.events.on('addedtoscene', (o) => { if (!this.hudCam) return; if (this.inTrack) this.hudCam.ignore(o); else this.cameras.main.ignore(o); });
     this.scale.on('resize', () => this.build(false));
     this.build(true);
   }
@@ -47,13 +51,35 @@ export class GameScene extends Phaser.Scene {
     this.tweens.killAll();
     for (const o of this.children.getChildren().slice()) o.destroy();
     this.L = computeLayout(this.scale.width, this.scale.height);
-    this.cameras.main.setScroll(0, 0);
+    if (this.hudCam) this.cameras.remove(this.hudCam);
+    this.hudCam = null;
+    this.cameras.main.setRotation(0).setZoom(1);
+    this.hudCam = this.cameras.add(0, 0, this.L.w, this.L.h);
+    this.director = new CamDirector(this, this.mode === 'title' ? 'tv' : this.camMode);
     this.juice = new Juice(this);
     this.view = new RaceView(this, this.track);
     this.view.setRace(this.race);
     this.hudLayer = new Layer(); this.sheetLayer = new Layer(); this.toastObj = null;
     this.hud = this.mode === 'title' ? null : new RaceHud(this, this.hudLayer);
+    this.drawCorners();
     this.sheet(anim);
+  }
+
+  /** Coins arrondis du cadre du circuit (la caméra filme un rectangle). */
+  drawCorners() {
+    const g = this.add.graphics().setDepth(9), b = this.L.track, r = 16 * this.L.u;
+    g.fillStyle(UI.bg, 1);
+    for (const [cx, cy, a] of [[b.x + r, b.y + r, Math.PI], [b.x + b.w - r, b.y + r, -Math.PI / 2], [b.x + b.w - r, b.y + b.h - r, 0], [b.x + r, b.y + b.h - r, Math.PI / 2]]) {
+      const pts = [{ x: cx + Math.cos(a + Math.PI / 4) * r * Math.SQRT2, y: cy + Math.sin(a + Math.PI / 4) * r * Math.SQRT2 }];
+      for (let k = 0; k <= 8; k++) { const t = a + (k / 8) * (Math.PI / 2); pts.push({ x: cx + Math.cos(t) * r, y: cy + Math.sin(t) * r }); }
+      g.fillPoints(pts, true);
+    }
+  }
+
+  nextCamera() {
+    if (this.mode === 'title' || !this.director) return;
+    const c = this.director.next(); this.camMode = c.id; store.saveCamera(c.id);
+    this.hud?.flashCamera(c.name);
   }
 
   /** Affiche la feuille du mode en cours (ou aucune pendant la course). */
@@ -118,7 +144,7 @@ export class GameScene extends Phaser.Scene {
     if (this.mode !== 'race' || this.paused || this.phase !== 'race') return;
     if (order(r, c.id, kind)) {
       const p = this.view.sprites[c.id];
-      if (kind === 'attack') { sfx.attackSound(); this.cameras.main.zoom = 1; this.tweens.add({ targets: this.cameras.main, zoom: 1.03, duration: 120, yoyo: true, ease: 'Sine.easeOut' }); this.juice.trauma = Math.min(1, this.juice.trauma + 0.08); this.juice.pop(p.x, p.y - 20 * this.L.u, 'Attaque', '#d95a00', 17, 250); }
+      if (kind === 'attack') { sfx.attackSound(); this.director.punch = 0.06; this.juice.trauma = Math.min(1, this.juice.trauma + 0.08); this.juice.pop(p.x, p.y - 20 * this.L.u, 'Attaque', '#d95a00', 17, 250); }
       else { sfx.defendSound(); this.juice.pop(p.x, p.y - 20 * this.L.u, 'Défense', '#1d8aa8', 17, 250); }
       this.tutoAfterOrder();
     } else {
@@ -169,6 +195,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.view.update(time);
+    if (r) this.director.update(realDt, this.view, r, this.juice.shake, this.mode === 'title');
     if (this.hud && r) this.hud.update(time);
     this.juice.update(this.paused ? 0 : realDt);
     if (this.mode === 'race' && !this.paused && this.phase !== 'lights') {
@@ -203,12 +230,14 @@ export class GameScene extends Phaser.Scene {
     const r = this.race, u = this.L.u, sp = (id) => this.view.sprites[id];
     if (e.type === 'pass') {
       const b = r.cars[e.car], f = r.cars[e.over];
+      if (b.team !== PLAYER || f.team !== PLAYER) this.view.dodge(f.id);
       if (b.team === PLAYER && f.team !== PLAYER) {
         sfx.passSound();
         this.juice.feedback('small', sp(b.id).x, sp(b.id).y, [TEAMS[PLAYER].color, 0xffffff, 0xffcc00]);
         this.juice.pop(sp(b.id).x, sp(b.id).y - 22 * u, '+1', UI.greenCss, 24);
       } else if (f.team === PLAYER && b.team !== PLAYER) {
         sfx.lostSound();
+        this.view.dodge(f.id);
         this.juice.trauma = Math.min(1, this.juice.trauma + 0.1);
         this.juice.pop(sp(f.id).x, sp(f.id).y - 22 * u, '-1', UI.redCss, 24);
       }

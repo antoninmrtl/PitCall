@@ -38,6 +38,7 @@ export class RaceHud {
     this.topT = add(text(scene, L.top.x + 12 * u, L.top.y + 18 * u, '', 14, UI.inkCss, [0, 0.5]).setDepth(30));
     const by = L.top.y + 18 * u, bx = L.top.x + L.top.w - 18 * u;
     iconButton(scene, layer, bx, by, 17 * u, ICONS.pause, () => scene.pause());
+    iconButton(scene, layer, bx - 88 * u, by, 17 * u, ICONS.camera, () => scene.nextCamera());
     const snd = iconButton(scene, layer, bx - 44 * u, by, 17 * u, ICONS.sound(isMuted), () => { setMuted(!isMuted()); snd.redraw(); });
     // classement
     this.stripG = add(scene.add.graphics().setDepth(10));
@@ -76,6 +77,9 @@ export class RaceHud {
     });
   }
 
+  /** Nom de la caméra affiché un instant dans la barre du haut. */
+  flashCamera(name) { this.camName = name; this.camUntil = this.scene.time.now + 1400; }
+
   /** L'énergie a manqué : la barre tremble. */
   denyEnergy() { this.shakeUntil = this.scene.time.now + 300; }
 
@@ -85,7 +89,7 @@ export class RaceHud {
     g.clear();
     // barre du haut
     const lap = Math.min(cfg.LAPS, Math.max(1, Math.floor(Math.max(0, ...mine.map((c) => c.s)) / cfg.LAP) + 1));
-    this.topT.setText(`Course ${s.season.raceIndex + (s.phase === "done" || s.mode !== "race" ? 0 : 1)}/${cfg.RACES}   Tour ${lap}/${cfg.LAPS}`);
+    this.topT.setText(time < (this.camUntil || 0) ? this.camName : `Course ${s.season.raceIndex + (s.phase === "done" || s.mode !== "race" ? 0 : 1)}/${cfg.RACES}   Tour ${lap}/${cfg.LAPS}`);
     this.topG.clear().fillStyle(0xffffff, 0.92).fillRoundedRect(L.top.x, L.top.y + 1 * u, this.topT.width + 24 * u, 34 * u, 17 * u);
     // classement en pastilles (glissent quand l'ordre change)
     const S = L.strip, gap = 4 * u, w = (S.w - 5 * gap) / 6;

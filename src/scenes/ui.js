@@ -72,6 +72,10 @@ export const ICONS = {
       else { g.beginPath(); g.arc(x + r * 0.05, y, r * 0.25, -0.9, 0.9); g.strokePath(); g.beginPath(); g.arc(x + r * 0.05, y, r * 0.45, -0.9, 0.9); g.strokePath(); }
     };
   },
+  camera(g, x, y, r) {
+    g.fillStyle(UI.ink, 1).fillRoundedRect(x - r * 0.48, y - r * 0.28, r * 0.68, r * 0.56, r * 0.1);
+    g.fillTriangle(x + r * 0.22, y, x + r * 0.5, y - r * 0.26, x + r * 0.5, y + r * 0.26);
+  },
   /** Éclair (énergie). */
   bolt(g, x, y, s, color, alpha = 1) {
     g.fillStyle(color, alpha).fillPoints([{ x: x + s * 0.1, y: y - s * 0.5 }, { x: x - s * 0.3, y: y + s * 0.08 }, { x: x - s * 0.02, y: y + s * 0.08 }, { x: x - s * 0.12, y: y + s * 0.5 }, { x: x + s * 0.3, y: y - s * 0.1 }, { x: x + s * 0.02, y: y - s * 0.1 }], true);

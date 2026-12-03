@@ -19,3 +19,5 @@ export const tutoSeen = () => get('equipier.tuto') === '1';
 export const setTutoSeen = () => set('equipier.tuto', '1');
 export const loadMuted = () => get('equipier.muet') === '1';
 export const saveMuted = (on) => set('equipier.muet', on ? '1' : '0');
+export const loadCamera = () => get('equipier.camera') || 'tv';
+export const saveCamera = (id) => set('equipier.camera', id);

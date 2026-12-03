@@ -9,7 +9,8 @@ export class Juice {
   constructor(scene) {
     this.scene = scene;
     this.trauma = 0; this.t = 0; this.stopUntil = 0; this.parts = [];
-    this.g = scene.add.graphics().setDepth(20);
+    this.shake = { x: 0, y: 0 };
+    scene.inTrack = true; this.g = scene.add.graphics().setDepth(20); scene.inTrack = false;
   }
 
   timeScale(now) { return now < this.stopUntil ? 0.05 : 1; }
@@ -46,18 +47,20 @@ export class Juice {
     const u = this.scene.L.u, box = this.scene.L.track;
     x = Math.max(box.x + 40 * u, Math.min(box.x + box.w - 40 * u, x));
     y = Math.max(box.y + 70 * u, Math.min(box.y + box.h - 20 * u, y));
+    this.scene.inTrack = true;
     const t = this.scene.add.text(x, y, str, { fontFamily: FONT, fontStyle: '600', fontSize: `${Math.round(size * u)}px`, color, stroke: '#ffffff', strokeThickness: 5 * u })
-      .setOrigin(0.5).setDepth(25).setScale(0.3);
+      .setOrigin(0.5).setDepth(25).setScale(0.3).setResolution(2);
+    this.scene.inTrack = false;
     this.scene.tweens.add({ targets: t, scale: 1, duration: 220, ease: 'Back.easeOut' });
     this.scene.tweens.add({ targets: t, y: y - 34 * u, alpha: 0, delay: hold, duration: 480, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
   }
 
   update(realDt) {
-    const cam = this.scene.cameras.main, u = this.scene.L.u;
+    const u = this.scene.L.u;
     this.trauma = Math.max(0, this.trauma - 1.5 * realDt);
     this.t += realDt * 30;
     const s = this.trauma * this.trauma;
-    cam.setScroll(10 * u * s * Math.sin(this.t * 1.7), 7 * u * s * Math.sin(this.t * 2.3));
+    this.shake.x = 10 * u * s * Math.sin(this.t * 1.7); this.shake.y = 7 * u * s * Math.sin(this.t * 2.3);
     this.g.clear();
     this.parts = this.parts.filter((p) => (p.life -= realDt) > 0);
     for (const p of this.parts) {
