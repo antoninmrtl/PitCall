@@ -10,6 +10,7 @@ import { championshipRank, OFFSEASON, nextCareer, createSeason } from '../core/s
 import { G, saveGame } from '../game/state.js';
 import * as store from '../platform/storage.js';
 import { fanfare, lightBeep } from '../platform/audio.js';
+import { Confetti } from '../scenes/confetti.js';
 
 export class SeasonEndScene extends MenuScene {
   constructor() { super('seasonEnd'); }
@@ -17,6 +18,7 @@ export class SeasonEndScene extends MenuScene {
   enter() {
     const s = G.season;
     this.choice ??= 'driver';
+    this.confettiDone = false;
     if (!s.endDone) { // une seule fois par saison
       s.endDone = true;
       const rank = championshipRank(s);
@@ -26,6 +28,8 @@ export class SeasonEndScene extends MenuScene {
       fanfare(rank === 1);
     }
   }
+
+  update(time, delta) { this.confetti?.update(Math.min(0.05, delta / 1000)); }
 
   render() {
     const s = G.season, L = this.layer, rank = championshipRank(s);
@@ -45,5 +49,6 @@ export class SeasonEndScene extends MenuScene {
         { label: 'Menu', onTap: () => this.scene.start('title') },
       ]),
     });
+    if (rank === 1 && !this.confettiDone) this.confettiDone = true, this.confetti = new Confetti(this, [0xf5c242, 0xffffff, TEAMS[PLAYER].color, 0xc9971a], 120);
   }
 }

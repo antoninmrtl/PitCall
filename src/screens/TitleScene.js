@@ -64,7 +64,8 @@ export class TitleScene extends Phaser.Scene {
       return btn;
     });
     y += list.length * (bh + 10 * u) + 4 * u;
-    layer.add(text(this, R.x, y + 14 * u, `Record ${store.loadBest()} pts · ${store.loadTitles()} titre${store.loadTitles() > 1 ? 's' : ''} · v${VERSION}`, 13, UI.softCss, [0, 0.5]).setDepth(21));
+    layer.add(text(this, R.x, y + 14 * u, `Record ${store.loadBest()} pts · ${store.loadTitles()} titre${store.loadTitles() > 1 ? 's' : ''}`, 13, UI.softCss, [0, 0.5]).setDepth(21));
+    layer.add(text(this, L.w - 6 * u, L.h - 4 * u, `v${VERSION}`, 11, UI.softCss, [1, 1]).setDepth(30));
     const snd = iconButton(this, layer, R.x + R.w - 18 * u, y + 14 * u, 17 * u, ICONS.sound(sfx.isMuted), () => { sfx.setMuted(!sfx.isMuted()); snd.redraw(); });
   }
 

@@ -9,16 +9,21 @@ import { PLAYER } from '../core/race.js';
 import { DRIVERS, seasonOver } from '../core/season.js';
 import { G } from '../game/state.js';
 import { fanfare, coinSound } from '../platform/audio.js';
+import { Confetti } from '../scenes/confetti.js';
 
 export class PodiumScene extends MenuScene {
   constructor() { super('podium'); }
 
   enter(args) {
+    this.confettiDone = false;
     if (args.back) return;
     const mine = G.race.cars.filter((c) => c.team === PLAYER);
-    fanfare(mine.some((c) => c.finished && c.finished <= 3));
+    this.party = mine.some((c) => c.finished && c.finished <= 3);
+    fanfare(this.party);
     this.time.delayedCall(900, () => coinSound());
   }
+
+  update(time, delta) { this.confetti?.update(Math.min(0.05, delta / 1000)); }
 
   render() {
     const s = G.season, r = G.race, res = G.res, cfg = G.cfg, L = this.layer;
@@ -40,5 +45,6 @@ export class PodiumScene extends MenuScene {
       blocks: [podium(this, L, r), rows(this, L, carRows, 'Tes voitures'), rows(this, L, money, `Gains : +${res.money} € · budget ${s.money} €`)],
       bottom: buttons(this, L, [{ label: last ? 'Bilan de la saison' : 'Garage', onTap: () => this.scene.start(last ? 'seasonEnd' : 'garage') }]),
     });
+    if (this.party && !this.args.back && !this.confettiDone) this.confettiDone = true, this.confetti = new Confetti(this, [TEAMS[PLAYER].color, 0xffffff, 0xffcc00, 0x1c1c1e]);
   }
 }
