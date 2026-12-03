@@ -3,9 +3,10 @@
 import { TIRES } from '../core/config.js';
 import { PLAYER, requestPit, setPitCompound, toPitEntry, running, pitPossible } from '../core/race.js';
 import { TEAMS, UI } from './art.js';
-import { text, card, fr } from './ui.js';
+import { text, card, fr, slant, slantStroke } from './ui.js';
 import { tireChip } from './blocks.js';
 import { Layer } from './ui.js';
+const UI_INK = 0x1d2230;
 
 const PIT = 0x5e5ce6, KEYS = ['soft', 'medium', 'hard'];
 
@@ -79,8 +80,8 @@ export class PitPanel {
     this.stateT.setText(this.compact ? `Gomme ${Math.round(c.tread * 100)} %` : `${TIRES[c.tire].name} · gomme ${Math.round(c.tread * 100)} % · moteur ${Math.round(c.heat * 100)} %`);
     for (const t of this.tiles) {
       const on = t.key === (c.pit?.compound || this.sel);
-      g.fillStyle(on ? PIT : 0xf2f2f7, on ? 0.12 : 1).fillRoundedRect(t.x, t.y, t.w, t.h, 10 * u);
-      if (on) g.lineStyle(2 * u, PIT, 1).strokeRoundedRect(t.x, t.y, t.w, t.h, 10 * u);
+      slant(g.fillStyle(on ? PIT : 0xf2f2f7, on ? 0.12 : 1), t.x, t.y, t.w, t.h, 8 * u);
+      if (on) slantStroke(g.lineStyle(2 * u, PIT, 1), t.x, t.y, t.w, t.h, 8 * u);
       tireChip(g, t.x + t.w / 2, t.y + t.h * (this.compact ? 0.32 : 0.26), Math.min(11 * u, t.h * 0.18), t.key);
     }
     const B = this.btn, rad = 12 * u;
@@ -92,8 +93,9 @@ export class PitPanel {
     } else if (c.pitReq) { label = `Annuler · ${this.compact ? '' : 'entrée dans '}${Math.round(toPitEntry(r, c))} m`; fill = UI.red; }
     else if (!pitPossible(r, c)) { label = 'Trop tard : dernier tour'; fill = 0xc7c7cc; }
     else label = `Rentrer au stand : ${TIRES[this.sel].name}`;
-    g.fillStyle(fill, prog >= 0 ? 0.25 : 1).fillRoundedRect(B.x, B.y, B.w, B.h, rad);
-    if (prog >= 0) g.fillStyle(fill, 1).fillRoundedRect(B.x, B.y, Math.max(2 * rad, B.w * prog), B.h, rad);
+    slant(g.fillStyle(UI_INK, 0.3), B.x, B.y + 3 * u, B.w, B.h, 10 * u);
+    slant(g.fillStyle(fill, prog >= 0 ? 0.25 : 1), B.x, B.y, B.w, B.h, 10 * u);
+    if (prog >= 0) slant(g.fillStyle(fill, 1), B.x, B.y, Math.max(2 * rad, B.w * prog), B.h, 10 * u);
     this.btnT.setText(label);
   }
 

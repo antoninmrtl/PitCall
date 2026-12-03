@@ -29,7 +29,7 @@ export function createRace(rng, cfg, setup) {
         id: cars.length, team, slot: k, // slot 0 = voiture A, 1 = voiture B
         base: teamSpeed[team] + (setup.talent ? setup.talent[cars.length] : (rng() * 2 - 1) * cfg.DRIVER_SPREAD),
         s: 0, v: 0, form: 0, pass: 0, finished: 0, rank: 0, out: false,
-        attackUntil: 0, defendUntil: 0, ecoUntil: 0, readyAt: 0, passes: 0, lane: 0,
+        attackUntil: 0, defendUntil: 0, ecoUntil: 0, readyAt: 0, passes: 0, lane: 0, duel: null,
         tire: team === PLAYER ? (setup.tires?.[k] || 'medium') : plan.start, tread: 1, heat: 0,
         pitReq: null, pit: null, pits: 0, plan,
       });
@@ -130,6 +130,8 @@ export function step(r, dt) {
       incident(r, ev, false, 0.5); // une crevaison seule ne fait pas sortir la voiture de sécurité
     }
     if (c.puncture) k -= cfg.PUNCTURE_SLOW ?? 0.4;
+    // adhérence : compte surtout en virage (gomme, usure, crevaison)
+    c.grip = tire.grip - (c.tread < cfg.WORN ? ((cfg.WORN - c.tread) / cfg.WORN) * cfg.WORN_MALUS : 0) - (c.puncture ? 0.15 : 0);
     const ahead = onTrack[i - 1];
     c.ahead = ahead || null;
     if (ahead && ahead.s - c.s < cfg.SLIP_RANGE) k += cfg.SLIP_BONUS;
@@ -137,6 +139,7 @@ export function step(r, dt) {
     if (r.t < c.defendUntil) k -= cfg.DEFEND_SLOW;
     if (eco) k -= cfg.ECO_SLOW;
     c.want = c.base * k;
+    if (r.t < (c.hitUntil || 0)) c.want *= 0.8;
     if (r.t < (c.spin || 0)) c.want = c.base * 0.3; // tête-à-queue : on repart doucement
     if (r.sc) { const a = onTrack[i - 1]; c.want = Math.min(c.want, c.base * (a && a.s - c.s > cfg.MIN_GAP + 5 ? 0.97 : 0.72)); } // on se regroupe derrière
     // casse moteur : seulement après le voyant (HEAT_WARN < HEAT_RISK)
@@ -149,17 +152,45 @@ export function step(r, dt) {
   const start = Math.min(1, Math.max(0, r.t / 2)); // départ : on accélère en 2 s
   for (const c of r.cars) {
     if (c.out) { c.v = Math.max(0, c.v - 14 * dt); c.s += c.v * dt; continue; }
-    if (c.finished) { c.v *= 0.97; c.s += c.v * dt; continue; }
+    if (c.finished) { c.v += (c.base * 0.5 - c.v) * Math.min(1, dt * 0.8); c.s += c.v * dt; continue; } // tour de décélération
     if (c.pit) { stepPit(r, c, dt, ev); continue; }
     if (!c.want) continue;
     // profil du circuit (freinage avant les virages, accélération en sortie) ; on freine plus fort qu'on accélère
     const pf = pfAt(r, c.s);
-    let target = c.want * start * pf;
+    let target = c.want * start * (pf < 1 ? pf * (1 + (c.grip || 0) * (1 - pf) * 2) : pf);
     // on suit la voiture de devant en douceur (on lève le pied avant d'être collé)
     const a = c.ahead;
-    if (a && !a.pit && running(a) && start >= 1) { const gap = a.s - c.s; if (gap < cfg.MIN_GAP + 8) target = Math.min(target, a.v + (gap - cfg.MIN_GAP + 0.6) * 1.3); }
-    c.v = start < 1 ? target : c.v + Math.max(-30 * dt, Math.min(16 * dt, target - c.v));
+    if (c.duel != null) target *= 1.07; // côte à côte : il pousse pour passer
+    else if (a && pf < 0.92 && a.s - c.s < 14) target *= 0.985; // air sale : collé derrière, on perd de l'appui en virage
+    if (a && !a.pit && running(a) && start >= 1 && c.duel !== a.id && a.duel !== c.id) { const gap = a.s - c.s; if (gap < cfg.MIN_GAP + 8) target = Math.min(target, a.v + (gap - cfg.MIN_GAP + 0.6) * 1.3); }
+    c.v = start < 1 ? target : Math.max(0, c.v + Math.max(-20 * dt, Math.min(12 * dt * (1.3 - c.v / (c.base * 1.6)), target - c.v)));
     c.s += c.v * dt;
+    // chrono par secteur (3 par tour) : violet = meilleur de tous, vert = meilleur perso, jaune = plus lent
+    const secN = Math.floor(c.s / (cfg.LAP / 3));
+    if (secN !== c.secN) {
+      if (c.secN >= 0 && c.secStart != null) {
+        const i = mod(c.secN, 3), st = r.t - c.secStart;
+        if (i === 0) c.secCol = [null, null, null];
+        if (!c.pitSec && !r.sc) {
+          r.bestSec = r.bestSec || [Infinity, Infinity, Infinity]; c.bestSec = c.bestSec || [Infinity, Infinity, Infinity];
+          const col = st < r.bestSec[i] ? 'purple' : st < c.bestSec[i] ? 'green' : 'yellow';
+          r.bestSec[i] = Math.min(r.bestSec[i], st); c.bestSec[i] = Math.min(c.bestSec[i], st);
+          (c.secCol = c.secCol || [null, null, null])[i] = col; c.secTime = st;
+          if (col === 'purple' && r.t > 30) ev.push({ type: 'sector', car: c.id, i, time: st });
+        } else (c.secCol = c.secCol || [null, null, null])[i] = 'gray';
+      }
+      c.secN = secN; c.secStart = r.t; c.pitSec = false;
+    }
+    // chrono : meilleur tour (tours complets, hors arrêt au stand)
+    const lapN = Math.floor(c.s / cfg.LAP);
+    if (lapN !== c.lapN) {
+      if (c.lapN >= 1 && c.lapStart != null && !c.pitLap && !r.sc) {
+        const lt = r.t - c.lapStart;
+        if (!r.best || lt < r.best.time) { r.best = { car: c.id, time: lt }; if (r.t > 0) ev.push({ type: 'bestLap', car: c.id, time: lt }); }
+      }
+      c.lapN = lapN; c.lapStart = r.t; c.pitLap = false;
+      if (!r.lastLapSaid && lapN === Math.round(r.total / cfg.LAP) - 1) { r.lastLapSaid = true; ev.push({ type: 'lastLap' }); }
+    }
     // entrée des stands
     if (c.pitReq && r.t > 4 && c.s + cfg.PIT_IN < r.total) {
       const lp = mod(c.s, cfg.LAP);
@@ -171,16 +202,29 @@ export function step(r, dt) {
         const refund = Math.round(left(c.attackUntil, 'attack') + left(c.defendUntil, 'defend'));
         r.energy[c.team] = Math.min(r.energyMax[c.team], r.energy[c.team] + refund);
         c.pitReq = null; c.pass = 0; c.attackUntil = c.defendUntil = c.ecoUntil = 0;
+        c.pitLap = true; c.pitSec = true;
         ev.push({ type: 'pitIn', car: c.id, refund });
       }
       if (c.pitReq && !c.pit && !pitPossible(r, c)) { c.pitReq = null; ev.push({ type: 'pitLate', car: c.id }); }
     }
+  }
+  // duels côte à côte : l'attaquant passe devant pour de bon, ou renonce
+  for (const c of r.cars) {
+    if (c.duel == null) continue;
+    const o = r.cars[c.duel];
+    if (!running(c) || !running(o) || c.pit || o.pit || r.sc) { c.duel = null; continue; }
+    if (c.s > o.s + 1.5) {
+      c.duel = null; c.laneUntil = r.t + 1.2; c.pass = 0; o.pass = 0; o.noPassUntil = r.t + cfg.REPASS_DELAY;
+      if (c.team !== o.team) c.passes++; // un coéquipier ne compte pas
+      ev.push({ type: 'pass', car: c.id, over: o.id, place: standings(r).indexOf(c) + 1 });
+    } else if (r.t > c.duelUntil) { c.duel = null; c.pass = 0; c.noPassUntil = r.t + 1.5; }
   }
   // dépassements entre voitures en piste (de l'avant vers l'arrière)
   const live = standings(r).filter((c) => running(c) && !c.pit);
   for (let i = 1; i < live.length; i++) {
     const f = live[i - 1], b = live[i];
     const gap = f.s - b.s;
+    if (b.duel === f.id || f.duel === b.id) continue; // déjà côte à côte
     const blocked = !!r.sc || r.t < f.defendUntil || r.t < (b.noPassUntil || 0);
     if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked) b.pass += (b.want - f.want) * dt * r.passMul[b.team] * (r.t < b.attackUntil ? cfg.ATTACK_PASS : 1) * passZone(r, b.s);
     // roue contre roue : petit risque d'accrochage, plus fort en attaque et en plein virage
@@ -188,18 +232,12 @@ export function step(r, dt) {
       const risk = (cfg.CRASH_RATE ?? 0.011) * (r.t < b.attackUntil ? 2.2 : 1) * (passZone(r, b.s) < 0.8 ? 2 : 0.6);
       if (rng() < risk * dt) crash(r, b, f, ev);
     }
-    else if (gap > cfg.MIN_GAP + 8 || blocked) b.pass = Math.max(0, b.pass - dt * 4);
-    if (b.s > f.s - cfg.MIN_GAP) {
-      if (b.pass >= cfg.PASS_NEED) { // dépassement
-        b.s = f.s + 1; b.pass = 0; if (b.team !== f.team) b.passes++; // un coéquipier ne compte pas
-        f.pass = 0; f.noPassUntil = r.t + cfg.REPASS_DELAY;
-        live[i - 1] = b; live[i] = f;
-        ev.push({ type: 'pass', car: b.id, over: f.id });
-      } else { b.s = f.s - cfg.MIN_GAP; b.v = Math.min(b.v, f.v); }
-    }
+    if (gap > cfg.MIN_GAP + 8 || blocked || b.want <= f.want) b.pass = Math.max(0, b.pass - dt * (b.want <= f.want ? 1.5 : 4));
+    if (b.s > f.s - cfg.MIN_GAP && b.pass >= cfg.PASS_NEED && b.duel == null) { b.duel = f.id; b.duelUntil = r.t + 3.5; ev.push({ type: 'duel', car: b.id, over: f.id }); } // il déboîte
+    else if (gap < 3) { b.s = f.s - 3; b.v = Math.min(b.v, f.v); } // jamais l'un dans l'autre
   }
   // décalage visuel : la voiture qui attaque se met à côté
-  for (const c of r.cars) c.lane += ((c.pass > 0.5 ? 1 : 0) - c.lane) * Math.min(1, dt * 4);
+  for (const c of r.cars) c.lane += ((c.duel != null || c.pass > 0.5 || r.t < (c.laneUntil || 0) ? 1 : 0) - c.lane) * Math.min(1, dt * 4);
 
   // arrivée
   for (const c of standings(r)) {
@@ -219,7 +257,7 @@ export function step(r, dt) {
 function stepPit(r, c, dt, ev) {
   const cfg = r.cfg, p = c.pit, slow = c.base * cfg.PIT_SPEED;
   if (p.phase === 'in') {
-    c.v = slow; c.s += c.v * dt;
+    c.v = Math.max(2, Math.min(Math.max(slow, c.v - 18 * dt), Math.sqrt(2 * 14 * Math.max(0, p.stopAt - c.s)) + 1)); c.s += c.v * dt; // freine jusqu'à la boîte
     if (c.s >= p.stopAt) { c.s = p.stopAt; c.v = 0; p.phase = 'stop'; p.until = r.t + cfg.STOP_TIME; ev.push({ type: 'pitStop', car: c.id }); }
   } else if (p.phase === 'stop') {
     c.v = 0;
@@ -228,7 +266,7 @@ function stepPit(r, c, dt, ev) {
       p.phase = 'out'; c.puncture = false; ev.push({ type: 'pitDone', car: c.id });
     }
   } else {
-    c.v = Math.min(c.base, c.v + 20 * dt, slow * 1.2); c.s += c.v * dt;
+    c.v = Math.min(c.base, c.v + 9 * dt, slow * 1.2); c.s += c.v * dt;
     if (c.s >= p.exitAt) { c.pit = null; c.noPassUntil = 0; ev.push({ type: 'pitOut', car: c.id }); }
   }
 }
@@ -245,6 +283,8 @@ export function setPitCompound(r, carId, compound) {
 export function teamPoints(r) {
   const pts = new Array(r.cfg.TEAMS).fill(0);
   r.finishOrder.forEach((id, i) => { pts[r.cars[id].team] += r.cfg.POINTS[i] || 0; });
+  const b = r.best && r.cars[r.best.car]; // +1 point pour le meilleur tour, si la voiture voit l'arrivée
+  if (b && b.finished) pts[b.team] += 1;
   return pts;
 }
 
@@ -270,7 +310,7 @@ function passZone(r, s) { return r.profile ? Math.max(0.45, Math.min(1.6, 1 + (p
 function crash(r, b, f, ev) {
   const out = r.rng() < 0.22;
   b.spin = r.t + 2.4; b.pass = 0; b.attackUntil = 0;
-  if (r.rng() < 0.4) f.spin = r.t + 1.5;
+  if (r.rng() < 0.4) f.spin = r.t + 1.5; else f.hitUntil = r.t + 1.5; // touché : il perd du temps aussi
   if (out) { b.out = true; b.crashed = true; b.pitReq = null; b.ecoUntil = b.defendUntil = 0; }
   ev.push({ type: 'crash', car: b.id, other: f.id, out });
   incident(r, ev, out);

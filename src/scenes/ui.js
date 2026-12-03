@@ -30,6 +30,11 @@ export function slant(g, x, y, w, h, s) {
   g.fillPoints([{ x: x + s, y }, { x: x + w, y }, { x: x + w - s, y: y + h }, { x, y: y + h }], true);
   return g;
 }
+export function slantStroke(g, x, y, w, h, s) {
+  s = Math.min(s, w / 3);
+  g.strokePoints([{ x: x + s, y }, { x: x + w, y }, { x: x + w - s, y: y + h }, { x, y: y + h }], true, true);
+  return g;
+}
 export const italic = (t) => t.setFontStyle('italic 600').setPadding(4, 0, 4, 0);
 
 /**

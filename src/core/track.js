@@ -86,17 +86,20 @@ export function posAt(track, f) {
 /** Profil de vitesse le long du tour (n valeurs, moyenne 1) : on freine avant les virages serrés,
  *  on accélère dans les lignes droites. Identique pour toutes les voitures : l'équité ne change pas. */
 const profiles = {};
-export function speedProfile(track, strength = 0.55) {
+export function speedProfile(track) {
   if (profiles[track.id]) return profiles[track.id];
-  return (profiles[track.id] = makeProfile(track, strength));
+  return (profiles[track.id] = makeProfile(track));
 }
-function makeProfile(track, strength) {
-  const { pts, n } = track, K = 6, ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
-  const curv = pts.map((p, i) => { const d = ang(p, pts[(i + K) % n]) - ang(pts[(i - K + n) % n], p); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); });
-  // on regarde un peu devant (freinage) et on lisse (accélération progressive)
-  const ahead = curv.map((_, i) => { let m = 0; for (let k = -4; k <= 14; k++) m = Math.max(m, curv[(i + k + n) % n]); return m; });
-  const sm = ahead.map((_, i) => { let s = 0; for (let k = -8; k <= 8; k++) s += ahead[(i + k + n) % n]; return s / 17; });
-  const raw = sm.map((c) => Math.max(0.7, 1 - strength * c));
-  const mean = raw.reduce((a, b) => a + b, 0) / n;
-  return raw.map((v) => v / mean);
+function makeProfile(track) {
+  // Simulation de tour simplifiée : vitesse max en virage = racine(adhérence × rayon), puis on accélère
+  // en sortie (moins fort quand on va vite : la traînée) et on freine plus fort avant le virage.
+  const { pts, n } = track, K = 5, ds = 600 / n, ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+  let P = 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; P += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+  const R = pts.map((p, i) => { const d = ang(pts[(i - K + n) % n], p) - ang(p, pts[(i + K) % n]); const t = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); return t < 1e-4 ? 1e9 : (K * ds) / t; });
+  const V = 42, ALAT = 22, ACC = 11, BRK = 16;
+  const v = R.map((r) => Math.min(V, Math.sqrt(ALAT * r)));
+  for (let p = 0; p < 2; p++) for (let i = 0; i < n; i++) { const j = (i + 1) % n; v[j] = Math.min(v[j], Math.sqrt(v[i] ** 2 + 2 * (ACC * (1 - (v[i] / V) ** 2) + 0.4) * ds)); }
+  for (let p = 0; p < 2; p++) for (let i = n - 1; i >= 0; i--) { const j = (i - 1 + n) % n; v[j] = Math.min(v[j], Math.sqrt(v[i] ** 2 + 2 * BRK * ds)); }
+  const inv = v.reduce((a, b) => a + 1 / b, 0) / n; // normalisé pour garder le même temps au tour
+  return v.map((x) => x * inv);
 }

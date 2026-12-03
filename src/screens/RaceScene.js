@@ -5,6 +5,7 @@ import { endRace, raceSetup, DRIVERS } from '../core/season.js';
 import { applyEvent, eventById } from '../core/events.js';
 import { rivalBeaten, RIVAL_PAY } from '../core/rivalry.js';
 import { raceMedals } from '../core/medals.js';
+import { comment } from '../core/commentary.js';
 import { makeRng } from '../core/rng.js';
 import { G, saveGame } from '../game/state.js';
 import { RaceHud, carHint } from '../scenes/raceHud.js';
@@ -198,6 +199,9 @@ export class RaceScene extends Phaser.Scene {
 
   onEvent(e) {
     const r = this.race, u = this.L.u, sp = (id) => this.view.sprites[id];
+    const say = comment(e, r);
+    // une phrase à la fois : un événement de tes voitures passe devant le reste
+    if (say && (say.mine || this.game.loop.time > (this.hud.sayUntil || 0) - 2000)) this.hud.say(say.text, say.mine);
     if (e.type === 'pass') {
       const b = r.cars[e.car], f = r.cars[e.over];
       this.view.dodge(f.id);

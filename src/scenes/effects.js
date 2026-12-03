@@ -44,15 +44,19 @@ export class Juice {
   }
 
   pop(x, y, str, color, size = 20, hold = 420) {
-    const u = this.scene.L.u, box = this.scene.L.track;
-    x = Math.max(box.x + 40 * u, Math.min(box.x + box.w - 40 * u, x));
-    y = Math.max(box.y + 70 * u, Math.min(box.y + box.h - 20 * u, y));
+    const u = this.scene.L.u, z = this.scene.cameras.main.zoom || 1, v = this.scene.cameras.main.worldView, now = this.scene.game.loop.time;
+    this.pops = (this.pops || []).filter((p) => now - p.t < 700);
+    const near = this.pops.filter((p) => Math.abs(p.x - x) < 60 * u / z && Math.abs(p.y - y) < 30 * u / z).length;
+    this.pops.push({ x, y, t: now });
+    y -= near * 22 * u / z; // empile au lieu de superposer
+    const mx = Math.min(v.width / 2, 60 * u / z), my = Math.min(v.height / 2, 30 * u / z);
+    if (v.width > 0) { x = Math.max(v.x + mx, Math.min(v.x + v.width - mx, x)); y = Math.max(v.y + my, Math.min(v.y + v.height - my, y)); }
     this.scene.inTrack = true;
     const t = this.scene.add.text(x, y, str, { fontFamily: FONT, fontStyle: '600', fontSize: `${Math.round(size * u)}px`, color, stroke: '#ffffff', strokeThickness: 5 * u })
-      .setOrigin(0.5).setDepth(25).setScale(0.3).setResolution(2);
+      .setOrigin(0.5).setDepth(25).setScale(0.3 / z).setResolution(2 * Math.max(1, z));
     this.scene.inTrack = false;
-    this.scene.tweens.add({ targets: t, scale: 1, duration: 220, ease: 'Back.easeOut' });
-    this.scene.tweens.add({ targets: t, y: y - 34 * u, alpha: 0, delay: hold, duration: 480, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
+    this.scene.tweens.add({ targets: t, scale: 1 / z, duration: 220, ease: 'Back.easeOut' });
+    this.scene.tweens.add({ targets: t, y: y - 34 * u / z, alpha: 0, delay: hold, duration: 480, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
   }
 
   update(realDt) {

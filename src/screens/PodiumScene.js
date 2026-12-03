@@ -41,6 +41,8 @@ export class PodiumScene extends MenuScene {
       { left: `Points (${res.pts[PLAYER]})`, right: `+${res.prize} €` },
       { left: `Dépassements (${res.passes})`, right: `+${res.passMoney} €` },
     ];
+    const best = r.best && r.cars[r.best.car];
+    if (best && best.team === PLAYER && best.finished) carRows.push({ left: `Meilleur tour · ${DRIVERS[best.id].split(' ')[0]}`, right: `${r.best.time.toFixed(1).replace('.', ',')} s · +1 pt`, rightColor: '#8c4fe0' });
     if (res.sponsor) money.push({ left: res.sponsor.name, right: res.sponsorOk ? `+${res.sponsorMoney} €` : 'Raté', rightColor: res.sponsorOk ? UI.greenCss : UI.softCss });
     if (res.rival) money.push({ left: `Rival ${DRIVERS[res.rival.id].split(' ')[0]}`, right: res.rival.beaten ? `Battu · +${res.rival.pay} €` : 'Devant toi', rightColor: res.rival.beaten ? UI.greenCss : UI.softCss });
     const medals = (res.medals || []).map((id) => ({ title: medalById(id).name, desc: medalById(id).desc, dot: 0xf5c242, right: 'Nouveau', rightColor: '#c9971a' }));

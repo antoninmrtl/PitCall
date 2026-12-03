@@ -12,6 +12,7 @@ export const MEDALS = [
   { id: 'enemy', name: 'Bête noire', desc: 'Battre ton rival 3 fois dans une saison' },
   { id: 'clean', name: 'Fiabilité', desc: 'Une saison entière sans casse' },
   { id: 'champion', name: 'Champion', desc: 'Gagner le championnat' },
+  { id: 'fastest', name: 'Chrono', desc: 'Signer le meilleur tour en course' },
 ];
 export const medalById = (id) => MEDALS.find((m) => m.id === id);
 
@@ -26,6 +27,7 @@ export function raceMedals(race, ctx) {
   if (ctx.attacks === 0 && mine.some((c) => c.finished && c.finished <= 3)) got.push('calm');
   if (won && race.event === 'sprint') got.push('sprint');
   if (ctx.rivalWins >= 3) got.push('enemy');
+  if (race.best && race.cars[race.best.car].team === PLAYER && race.cars[race.best.car].finished) got.push('fastest');
   return got;
 }
 

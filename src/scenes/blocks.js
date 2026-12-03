@@ -157,11 +157,11 @@ export function segmented(scene, layer, tabs, active, onTab) {
   return {
     h: 50,
     draw(x, y, w) {
-      const u = scene.L.u, g = layer.add(scene.add.graphics().setDepth(2)), h = 34 * u, tw = (w - 4 * u) / tabs.length;
-      g.fillStyle(0x767680, 0.12).fillRoundedRect(x, y, w, h, 9 * u);
+      const u = scene.L.u, g = layer.add(scene.add.graphics().setDepth(2)), h = 44 * u, tw = (w - 4 * u) / tabs.length;
+      slant(g.fillStyle(0x767680, 0.12), x, y, w, h, 10 * u);
       tabs.forEach((t, i) => {
         const tx = x + 2 * u + i * tw;
-        if (i === active) { g.fillStyle(0x000000, 0.06).fillRoundedRect(tx, y + 3 * u, tw, h - 4 * u, 7 * u); g.fillStyle(0xffffff, 1).fillRoundedRect(tx, y + 2 * u, tw, h - 4 * u, 7 * u); }
+        if (i === active) { slant(g.fillStyle(0x000000, 0.08), tx, y + 4 * u, tw, h - 4 * u, 9 * u); slant(g.fillStyle(0xffffff, 1), tx, y + 2 * u, tw, h - 4 * u, 9 * u); }
         layer.add(text(scene, tx + tw / 2, y + h / 2, t, 14, i === active ? UI.inkCss : '#3a3a3c', [0.5, 0.5]).setDepth(3));
         layer.add(scene.add.zone(tx + tw / 2, y + h / 2, tw, h).setInteractive().setDepth(5)).on('pointerdown', () => onTab(i));
       });

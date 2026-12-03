@@ -81,7 +81,7 @@ export class TitleScene extends Phaser.Scene {
     sfx.unlockAudio();
     if (G.season && this.time.now > this.confirmUntil) { // une saison est en cours : on confirme
       this.confirmUntil = this.time.now + 3000;
-      this.btns[this.btns.length - 1].set({ label: 'Effacer la saison en cours ? Toucher encore', color: UI.red });
+      this.btns[this.btns.length - 1].set({ label: 'Effacer la saison ? Retoucher', color: UI.red });
       sfx.denySound();
       return;
     }

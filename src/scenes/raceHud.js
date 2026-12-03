@@ -4,7 +4,7 @@ import { PLAYER, standings, running, ORDER_COST } from '../core/race.js';
 import { TIRES } from '../core/config.js';
 import { TEAMS, UI } from './art.js';
 import { G } from '../game/state.js';
-import { text, card, iconButton, ICONS, fr, place, slant, italic } from './ui.js';
+import { text, card, iconButton, ICONS, fr, place, slant, slantStroke, italic } from './ui.js';
 import { tireChip } from './blocks.js';
 import { isMuted, setMuted } from '../platform/audio.js';
 
@@ -60,6 +60,10 @@ export class RaceHud {
     const snd = iconButton(scene, layer, bx - 42 * u, by, 17 * u, ICONS.sound(isMuted), () => { setMuted(!isMuted()); snd.redraw(); });
     iconButton(scene, layer, bx - 84 * u, by, 17 * u, ICONS.camera, () => scene.nextCamera());
     this.topMaxW = L.top.w - 120 * u;
+    // commentateur : une ligne en bas du circuit
+    this.sayG = add(scene.add.graphics().setDepth(29));
+    this.sayT = add(italic(text(scene, 0, 0, '', 14, '#ffffff', [0, 0.5])).setDepth(30));
+    this.sayUntil = 0;
     // classement
     this.stripG = add(scene.add.graphics().setDepth(10));
     this.chips = [0, 1, 2, 3, 4, 5].map(() => ({ x: null, t: add(italic(text(scene, 0, 0, '', 15, '#fff', [0.5, 0.5])).setDepth(11)) }));
@@ -85,7 +89,7 @@ export class RaceHud {
       const C = {
         x, y: cy, w: cw, h: chh, pad, objs,
         place: o(italic(text(scene, x + cw - pad, cy + pad + 14 * u, '', 26, UI.inkCss, [1, 0.5])).setDepth(11)),
-        gaugeY: cy + pad + 38 * u,
+        gaugeY: cy + pad + 38 * u, secX: x + pad + 32 * u, secY: cy + pad + 10 * u, secW: Math.max(0, cw - 2 * pad - 32 * u - 44 * u),
         hint: o(text(scene, x + pad, cy + pad + 50 * u, '', 13, UI.softCss).setDepth(11)),
       };
       const bh = Math.min(60 * u, (chh - (pad + 72 * u) - pad - 6 * u) / 2), bw = (cw - 2 * pad - 6 * u) / 2;
@@ -111,6 +115,12 @@ export class RaceHud {
   }
 
   flashCamera(name, ms = 1400) { this.camName = name; this.camUntil = this.scene.game.loop.time + ms; } // même horloge que update(time)
+  say(msg, mine) {
+    const L = this.scene.L, u = L.u, max = L.track.w - 40 * u;
+    this.sayT.setText(msg);
+    while (this.sayT.width > max && msg.length > 8) { msg = msg.slice(0, -2); this.sayT.setText(msg + '…'); }
+    this.sayMine = mine; this.sayUntil = this.scene.game.loop.time + 3200;
+  }
   denyEnergy() { this.shakeUntil = this.scene.time.now + 300; }
 
   update(time) {
@@ -126,6 +136,15 @@ export class RaceHud {
     slant(this.topG.fillStyle(r.sc ? (Math.sin(time / 160) > 0 ? 0xffb300 : 0xffd23f) : UI.track, 0.96), L.top.x, L.top.y + 1 * u, tw, 34 * u, 10 * u);
     setCol(this.topT, r.sc ? UI.inkCss : '#ffffff');
     slant(this.topG.fillStyle(TEAMS[PLAYER].color, 1), L.top.x, L.top.y + 1 * u, 7 * u, 34 * u, 0);
+    // commentateur
+    this.sayG.clear();
+    const sl = this.sayUntil - time;
+    if (sl > 0) {
+      const a = Math.min(1, sl / 400), T = L.track, sw = this.sayT.width + 30 * u, sh = 28 * u, sx = T.x + 8 * u, sy = T.y + T.h - sh - 8 * u;
+      slant(this.sayG.fillStyle(UI.track, 0.92 * a), sx, sy, sw, sh, 9 * u);
+      slant(this.sayG.fillStyle(this.sayMine ? TEAMS[PLAYER].color : UI.yellow, a), sx, sy, 6 * u, sh, 0);
+      this.sayT.setPosition(sx + 16 * u, sy + sh / 2).setAlpha(a).setVisible(true);
+    } else this.sayT.setVisible(false);
     // classement en pastilles (glissent quand l'ordre change)
     const S = L.strip, gap = 4 * u, w = (S.w - 5 * gap) / 6;
     this.stripG.clear();
@@ -158,6 +177,11 @@ export class RaceHud {
       C.place.setText(c.out ? '—' : c.finished ? place(c.finished) : place(ranked.indexOf(c) + 1));
       C.hint.setText(h.text); setCol(C.hint, h.color);
       this.gauges(g, C, c, time);
+      // secteurs du tour en cours
+      if (C.secW > 30 * u && !c.out) {
+        const sw = (C.secW - 8 * u) / 3, SEC = { purple: 0x8c4fe0, green: 0x22b35e, yellow: 0xffcc00, gray: 0xc7c7cc };
+        for (let i = 0; i < 3; i++) slant(g.fillStyle(SEC[c.secCol?.[i]] ?? 0xe5e5ea, 1), C.secX + i * (sw + 4 * u), C.secY, sw, 8 * u, 3 * u);
+      }
       for (const b of C.btns) {
         const until = b.kind === 'attack' ? c.attackUntil : b.kind === 'defend' ? c.defendUntil : b.kind === 'eco' ? c.ecoUntil : 0;
         const dur = b.kind === 'attack' ? cfg.ATTACK_TIME : b.kind === 'defend' ? cfg.DEFEND_TIME : cfg.ECO_TIME;
@@ -174,7 +198,7 @@ export class RaceHud {
         if (lit) slant(g.fillStyle(0xffffff, 0.15), b.x + sk * 0.5, b.y + dy, b.w * 0.6, b.h * 0.4, sk * 0.4);
         if (ok && h.suggest === b.kind) {
           const k = 0.5 + 0.5 * Math.sin(time / 110);
-          g.lineStyle((2 + 2 * k) * u, b.color, 0.35 + 0.5 * k).strokeRoundedRect(b.x - 3 * u, b.y - 3 * u, b.w + 6 * u, b.h + 6 * u, rad + 3 * u);
+          slantStroke(g.lineStyle((2 + 2 * k) * u, b.color, 0.35 + 0.5 * k), b.x - 4 * u, b.y - 3 * u + dy, b.w + 8 * u, b.h + 6 * u, sk + 1 * u);
         }
         const col = ok || active ? '#ffffff' : UI.softCss;
         setCol(b.label, col);
