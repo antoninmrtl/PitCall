@@ -29,7 +29,7 @@ export function carHint(r, c, ranked = standings(r)) {
   if (c.temp > 0.9) return { text: 'Pneus en surchauffe', color: UI.redCss, suggest: 'eco' };
   if (c.temp < 0.35 && r.t > 3) return { text: 'Pneus froids', color: '#2e6bff' };
   if (c.tread < 0.15 && r.total - c.s > cfg.LAP * 0.3) return { text: 'Risque de crevaison', color: UI.redCss, suggest: 'pit' };
-  if (c.tread < 0.45 && c.tread >= cfg.WORN && !c.pitReq && r.total - c.s > cfg.LAP * 1.3) return { text: `Gomme ${Math.round(c.tread * 100)} % : stand conseillé`, color: '#b36b00', suggest: 'pit' };
+  if (c.tread < 0.45 && c.tread >= cfg.WORN && !c.pitReq && r.total - c.s > cfg.LAP * 1.3) return { text: 'Stand conseillé', color: '#b36b00', suggest: 'pit' };
   if (c.tread < cfg.WORN && r.total - c.s > cfg.LAP * 0.6) return { text: 'Pneus usés : stand', color: UI.redCss, suggest: 'pit' };
   if (r.t < c.ecoUntil) return { text: `Économie ${fr(c.ecoUntil - r.t)} s`, color: '#1f8a3c' };
   if (behind && running(behind) && !behind.pit && behind.team !== PLAYER && r.t < behind.attackUntil && c.s - behind.s < cfg.MIN_GAP + 6)
@@ -67,6 +67,7 @@ export class RaceHud {
     this.sayG = add(scene.add.graphics().setDepth(29));
     this.sayT = add(italic(text(scene, 0, 0, '', 14, '#ffffff', [0, 0.5])).setDepth(30));
     this.sayUntil = 0;
+    this.offT = [0, 1].map((k) => add(text(scene, 0, 0, k ? 'B' : 'A', 11, '#ffffff', [0.5, 0.5]).setDepth(30).setVisible(false)));
     // classement
     this.stripG = add(scene.add.graphics().setDepth(10));
     this.chips = [0, 1, 2, 3, 4, 5].map(() => ({ x: null, t: add(italic(text(scene, 0, 0, '', 15, '#fff', [0.5, 0.5])).setDepth(11)) }));
@@ -124,6 +125,26 @@ export class RaceHud {
     while (this.sayT.width > max && msg.length > 8) { msg = msg.slice(0, -2); this.sayT.setText(msg + '…'); }
     this.sayMine = mine; this.sayUntil = this.scene.game.loop.time + 3200;
   }
+  /** Une de tes voitures hors de l'image : petite flèche au bord du cadre, dans sa direction. */
+  offscreenArrows(mine) {
+    const s = this.scene, cam = s.cameras.main, u = s.L.u, T = s.L.track, g = this.sayG; let prev = null;
+    for (const c of mine) {
+      const t = this.offT[c.slot], sp = s.view?.sprites[c.id];
+      if (!sp || c.out || c.finished || Math.abs(cam.rotation) > 0.01) { t.setVisible(false); continue; }
+      const wv = cam.worldView, m = 6 * u / cam.zoom;
+      if (sp.x > wv.x + m && sp.x < wv.right - m && sp.y > wv.y + m && sp.y < wv.bottom - m) { t.setVisible(false); continue; }
+      const dx = (sp.x - cam.midPoint.x) * cam.zoom, dy = (sp.y - cam.midPoint.y) * cam.zoom;
+      const hw = T.w / 2 - 22 * u, hh = T.h / 2 - 22 * u, k = Math.min(hw / Math.max(1e-3, Math.abs(dx)), hh / Math.max(1e-3, Math.abs(dy)));
+      let x = T.x + T.w / 2 + dx * k, y = T.y + T.h / 2 + dy * k; const a = Math.atan2(dy, dx), R = 13 * u;
+      if (prev && Math.hypot(prev.x - x, prev.y - y) < 30 * u) { x += -Math.sin(a) * 30 * u; y += Math.cos(a) * 30 * u; } // A et B côte à côte, pas l'une sur l'autre
+      prev = { x, y };
+      const pt = (ang, rr) => ({ x: x + Math.cos(a + ang) * rr, y: y + Math.sin(a + ang) * rr });
+      g.fillStyle(UI.ink, 0.85).fillCircle(x, y, R);
+      const p1 = pt(0, R + 7 * u), p2 = pt(0.5, R), p3 = pt(-0.5, R);
+      g.fillStyle(TEAMS[PLAYER].color, 1).fillTriangle(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+      t.setPosition(x, y).setVisible(true);
+    }
+  }
   denyEnergy() { this.shakeUntil = this.scene.time.now + 300; }
 
   update(time) {
@@ -141,6 +162,7 @@ export class RaceHud {
     slant(this.topG.fillStyle(TEAMS[PLAYER].color, 1), L.top.x, L.top.y + 1 * u, 7 * u, 34 * u, 0);
     // commentateur
     this.sayG.clear();
+    this.offscreenArrows(mine);
     const sl = this.sayUntil - time;
     if (sl > 0) {
       const a = Math.min(1, sl / 400), T = L.track, sw = this.sayT.width + 30 * u, sh = 28 * u, sx = T.x + 8 * u, sy = T.y + T.h - sh - 8 * u;

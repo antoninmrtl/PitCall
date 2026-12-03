@@ -3,7 +3,7 @@ export const CONFIG = {
   // course
   LAP: 560, LAPS: 5,           // mètres par tour, nombre de tours (~95 s)
   TEAMS: 3, PER_TEAM: 2,
-  BASE_SPEED: 33.6,             // m/s de ton écurie au départ de la saison
+  BASE_SPEED: 33.8,             // m/s de ton écurie au départ de la saison
   RIVAL_SPEED: [33.36, 33.52],   // m/s des deux écuries rivales à la 1re course
   RIVAL_GROWTH: 0.18,         // les rivales gagnent ça à chaque course de la saison
   YEAR_GROWTH: 0.3,           // … et ça à chaque nouvelle saison (tu gardes une partie de ton garage)
@@ -20,8 +20,8 @@ export const CONFIG = {
   // énergie partagée de l'écurie (RELAIS) et ordres (ÉQUIPIER)
   ENERGY_MAX: 100, ENERGY_START: 60, ENERGY_REGEN: 3, TANK_REGEN: 1.2, // par seconde ; TANK_REGEN = bonus de recharge par niveau de Réservoir
   // Attaque : +1 % de vitesse pendant 3 s, mais surtout double 6 fois plus vite ; elle chauffe le moteur et use les pneus.
-  ATTACK_COST: 30, ATTACK_TIME: 3, ATTACK_BONUS: 0.02, ATTACK_PASS: 10,
-  DEFEND_COST: 15, DEFEND_TIME: 3, DEFEND_SLOW: 0.03,    // Défense : la voiture ralentit de 3 % mais personne ne la double pendant 3 s
+  ATTACK_COST: 40, ATTACK_TIME: 4, ATTACK_BONUS: 0.06, ATTACK_PASS: 10, // Attaque : chère mais décisive (+6 % pendant 4 s, se porte à côté si proche)
+  DEFEND_COST: 15, DEFEND_TIME: 5, DEFEND_SLOW: 0, DEFEND_STOP: 0.25, // Défense : ferme la trajectoire 4 s (dépassement ×0,4 contre une attaque, bloqué sinon)
   ORDER_COOLDOWN: 1,          // s entre deux ordres pour la même voiture
   // Économie (gratuit) : la voiture ralentit de 4 % pendant 4 s, mais l'écurie récupère de l'énergie,
   // le moteur refroidit 4 fois plus vite et les pneus s'usent 2 fois moins.
@@ -33,7 +33,7 @@ export const CONFIG = {
   PIT_IN: 40, PIT_OUT: 40, PIT_SPEED: 0.7, STOP_TIME: 1, BOX_GAP: 10, PIT_COOL: 0.3,
   // moteur : chaleur 0..1. Attaque +0,15, Défense +0,06, refroidit de 0,035/s. Voyant à 0,7 ;
   // au-delà de 0,8, risque de casse (abandon) qui grimpe vite. Jamais de casse sans voyant allumé avant.
-  HEAT_ATTACK: 0.15, HEAT_DEFEND: 0.06, HEAT_DECAY: 0.035, HEAT_WARN: 0.7, HEAT_RISK: 0.8, FAIL_RATE: 1.2,
+  HEAT_ATTACK: 0.2, HEAT_DEFEND: 0.06, HEAT_DECAY: 0.035, HEAT_WARN: 0.7, HEAT_RISK: 0.8, FAIL_RATE: 1.2,
 
   // saison et garage
   RACES: 5,

@@ -92,7 +92,10 @@ export class PitPanel {
       else label = c.pit.phase === 'in' ? 'Voie des stands' : this.compact ? 'Sortie !' : 'Sortie des stands !';
     } else if (c.pitReq) { label = `Annuler · ${this.compact ? '' : 'entrée dans '}${Math.round(toPitEntry(r, c))} m`; fill = UI.red; }
     else if (!pitPossible(r, c)) { label = 'Trop tard : dernier tour'; fill = 0xc7c7cc; }
-    else label = `Rentrer au stand : ${TIRES[this.sel].name}`;
+    else { // temps perdu estimé : voie des stands plus lente + arrêt
+      const d = cfg.PIT_IN + cfg.PIT_OUT, lost = d / (c.base * cfg.PIT_SPEED) - d / c.base + cfg.STOP_TIME + 0.6;
+      label = this.compact ? `Stand : ${TIRES[this.sel].name}` : `Stand : ${TIRES[this.sel].name} · env. ${fr(lost)} s perdues`;
+    }
     slant(g.fillStyle(UI_INK, 0.3), B.x, B.y + 3 * u, B.w, B.h, 10 * u);
     slant(g.fillStyle(fill, prog >= 0 ? 0.25 : 1), B.x, B.y, B.w, B.h, 10 * u);
     if (prog >= 0) slant(g.fillStyle(fill, 1), B.x, B.y, Math.max(2 * rad, B.w * prog), B.h, 10 * u);

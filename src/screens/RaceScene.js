@@ -128,7 +128,10 @@ export class RaceScene extends Phaser.Scene {
       if (c.heat >= this.cfg.HEAT_WARN) this.tip('heat', 'Moteur trop chaud ! Encore des attaques et il peut casser. Passe en Éco.');
     } else {
       sfx.denySound();
-      if (!c.finished && !c.out && r.energy[PLAYER] < ORDER_COST(this.cfg, kind, c)) this.hud.denyEnergy();
+      const need = ORDER_COST(this.cfg, kind, c);
+      if (!c.finished && !c.out && r.energy[PLAYER] < need) this.hud.denyEnergy();
+      const why = c.out || c.finished ? null : c.pit ? 'Voiture au stand' : r.sc && kind !== 'eco' ? 'Voiture de sécurité : seulement Éco' : r.t < c.readyAt ? `Ordre possible dans ${fr(c.readyAt - r.t)} s` : r.energy[PLAYER] < need ? `Pas assez d'énergie : il en faut ${need}` : null;
+      if (why) this.hud.say(`${c.slot ? 'B' : 'A'} · ${why}`, true);
     }
   }
 

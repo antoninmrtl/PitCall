@@ -218,8 +218,12 @@ export function step(r, dt) {
     let target = c.want * start * (pf < 1 ? pf * (1 + (c.grip || 0) * (1 - pf) * 2) : pf);
     // on suit la voiture de devant en douceur (on lève le pied avant d'être collé)
     const a = c.ahead;
-    if (c.duel != null) target *= 1.07; // côte à côte : il pousse pour passer
+    if (c.duel != null) { // côte à côte : il pousse pour passer ; une défense lui ferme la porte
+      const o = r.cars[c.duel];
+      target *= (r.t < c.attackUntil ? 1.09 : 1.06) * (o && r.t < o.defendUntil ? 0.94 : 1);
+    }
     else if (a && pf < 0.92 && a.s - c.s < 14) target *= 0.985; // air sale : collé derrière, on perd de l'appui en virage
+    if (r.t < c.defendUntil && r.cars.some((o) => o.duel === c.id)) target *= 1.05; // en défense : il tient l'intérieur et freine tard
     // personne ne double la voiture de sécurité : on reste derrière elle
     const S = r.scCar;
     if (S && S.state !== 'park' && !S.inPit) { const d = scAhead(r, c); if (d > 0 && d < 45) target = Math.min(target, S.v + (d - cfg.MIN_GAP * 1.6) * 1.2); }
@@ -278,7 +282,10 @@ export function step(r, dt) {
       c.duel = null; c.laneUntil = r.t + 1.2; c.pass = 0; o.pass = 0; o.noPassUntil = r.t + cfg.REPASS_DELAY;
       if (c.team !== o.team) c.passes++; // un coéquipier ne compte pas
       ev.push({ type: 'pass', car: c.id, over: o.id, place: standings(r).indexOf(c) + 1 });
-    } else if (r.t > c.duelUntil) { c.duel = null; c.pass = 0; c.noPassUntil = r.t + 1.5; }
+    } else if (r.t > c.duelUntil) {
+      if (r.t < o.defendUntil) ev.push({ type: 'duelFail', car: c.id, over: o.id }); // la défense a tenu
+      c.duel = null; c.pass = 0; c.noPassUntil = r.t + 1.5;
+    }
   }
   // dépassements entre voitures en piste (de l'avant vers l'arrière)
   const live = standings(r).filter((c) => running(c) && !c.pit);
@@ -286,15 +293,17 @@ export function step(r, dt) {
     const f = live[i - 1], b = live[i];
     const gap = f.s - b.s;
     if (b.duel === f.id || f.duel === b.id) continue; // déjà côte à côte
-    const blocked = !!r.sc || r.t < f.defendUntil || r.t < (b.noPassUntil || 0);
-    if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked) b.pass += (b.want - f.want) * dt * r.passMul[b.team] * (r.t < b.attackUntil ? cfg.ATTACK_PASS : 1) * passZone(r, b.s);
+    const atkB = r.t < b.attackUntil, defF = r.t < f.defendUntil;
+    const blocked = !!r.sc || (defF && !atkB) || r.t < (b.noPassUntil || 0); // la défense arrête tout… sauf une attaque
+    if (defF && !atkB && b.duel == null) b.pass = 0; // attaque finie face à une défense : tout est à refaire
+    if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked) b.pass += (b.want - f.want) * dt * r.passMul[b.team] * (atkB ? cfg.ATTACK_PASS : 1) * (defF ? (cfg.DEFEND_STOP ?? 0.4) : 1) * passZone(r, b.s);
     // roue contre roue : petit risque d'accrochage, plus fort en attaque et en plein virage
     if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked && r.t > (b.spin || 0) && r.t > 5) {
       const risk = (cfg.CRASH_RATE ?? 0.011) * (r.t < b.attackUntil ? 2.2 : 1) * (passZone(r, b.s) < 0.8 ? 2 : 0.6);
       if (rng() < risk * dt) crash(r, b, f, ev);
     }
     if (gap > cfg.MIN_GAP + 8 || blocked || b.want <= f.want) b.pass = Math.max(0, b.pass - dt * (b.want <= f.want ? 1.5 : 4));
-    if (b.s > f.s - cfg.MIN_GAP && b.pass >= cfg.PASS_NEED && b.duel == null) { b.duel = f.id; b.duelUntil = r.t + 3.5; ev.push({ type: 'duel', car: b.id, over: f.id }); } // il déboîte
+    if (b.s > f.s - cfg.MIN_GAP && (b.pass >= cfg.PASS_NEED || (atkB && !defF && gap < cfg.MIN_GAP + 1 && !blocked)) && b.duel == null) { b.duel = f.id; b.duelUntil = r.t + 3.5; ev.push({ type: 'duel', car: b.id, over: f.id }); } // il déboîte (en attaque et collé : tout de suite)
     else if (gap < 3) { b.s -= Math.min(3 - gap, 25 * dt); b.v = Math.min(b.v, f.v); } // jamais l'un dans l'autre (recalage doux)
   }
   // décalage visuel : la voiture qui attaque se met à côté

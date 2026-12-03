@@ -114,7 +114,7 @@ export class RaceView {
       sp.lag *= Math.exp(-dt * 2.6);
       sp.pb = (sp.pb || 0) + ((c.pit ? 1 : 0) - (sp.pb || 0)) * Math.min(1, dt * 4); // mélange vers la voie des stands
       const duelled = r.cars.some((o) => o.duel === c.id); // on se fait attaquer : on serre l'autre côté
-      const target = c.pit ? 0 : c.out ? -3.2 : c.finished ? -1.1 : c.duel != null ? 1.2 : r.t < (c.laneUntil || 0) ? 0.8 : c.pass > 0.35 ? 0.3 + Math.min(0.4, c.pass / 10) : duelled ? -0.75 : r.t < sp.dodgeUntil ? -0.4 : 0;
+      const target = c.pit ? 0 : c.out ? -3.2 : c.finished ? -1.1 : c.duel != null ? 1.2 : r.t < (c.laneUntil || 0) ? 0.8 : c.pass > 0.35 ? 0.3 + Math.min(0.4, c.pass / 10) : duelled ? -0.75 : r.t < c.defendUntil && r.cars.some((o) => o.ahead === c && c.s - o.s < 14) ? 0.55 : r.t < sp.dodgeUntil ? -0.4 : 0;
       { const lim = dt * (c.out || c.pit ? 2.5 : 0.9); sp.vl += Math.max(-lim, Math.min(lim, (target - sp.vl) * Math.min(1, dt * 3))); } // déport progressif, vitesse latérale bornée
     }
     for (const c of r.cars) {
@@ -270,7 +270,7 @@ export class RaceView {
     const g = this.lights, u = this.scene.L.u, box = this.scene.L.track;
     g.clear();
     if (n < 0) return;
-    const cx = box.x + box.w / 2, cy = box.y + box.h / 2, r = 11 * u, w = 5 * (2 * r) + 6 * 6 * u;
+    const cx = box.x + box.w / 2, cy = box.y + 66 * u, r = 11 * u, w = 5 * (2 * r) + 6 * 6 * u;
     g.fillStyle(UI.ink, 0.9).fillRoundedRect(cx - w / 2, cy - r - 8 * u, w, 2 * r + 16 * u, r + 8 * u);
     for (let i = 0; i < 5; i++) {
       const x = cx - w / 2 + 6 * u + r + i * (2 * r + 6 * u);

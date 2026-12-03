@@ -4,6 +4,8 @@ import { upgradeCost, DRIVERS, sponsorById } from '../core/season.js';
 import { PLAYER, TRAITS } from '../core/race.js';
 import { TEAMS, UI, makeCarTextures } from './art.js';
 import { text, card, button, place, italic, slant } from './ui.js';
+import { CONFIG as G_CFG } from '../core/config.js';
+const G_ATK = G_CFG.ATTACK_COST;
 
 const HI = 3;
 const css = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -87,13 +89,13 @@ export function tirePicker(scene, layer, season, onCycle) {
         layer.add(text(scene, cx + 13 * u, y + 13 * u, slot ? 'B' : 'A', 12, '#fff', [0.5, 0.5]).setDepth(5));
         const nx = cx + 58 * u, [first, last] = DRIVERS[slot].split(' ');
         layer.add(text(scene, nx, y + 12 * u, first, 16, UI.inkCss).setDepth(3));
-        layer.add(text(scene, nx, y + 31 * u, TRAITS[slot] === 'fighter' ? 'Combative : Attaque à 25' : 'Régulier : pneus +15 %', 12, UI.softCss).setDepth(3).setWordWrapWidth(cw - (nx - cx) - 6 * u));
+        layer.add(text(scene, nx, y + 31 * u, TRAITS[slot] === 'fighter' ? `Combative : Attaque à ${G_ATK - 5}` : 'Régulier : pneus +15 %', 12, UI.softCss).setDepth(3).setWordWrapWidth(cw - (nx - cx) - 6 * u));
         const tg = layer.add(scene.add.graphics().setDepth(3)), comp = season.tires[slot];
         const bx = cx + 10 * u, by = y + 66 * u, bw = cw - 20 * u, bh = 42 * u;
         slant(tg.fillStyle(UI.bg, 1), bx, by, bw, bh, 8 * u);
         tireChip(tg, bx + 18 * u, by + bh / 2, 12 * u, comp);
         layer.add(text(scene, bx + 36 * u, by + 7 * u, TIRES[comp].name, 15, UI.inkCss).setDepth(4));
-        layer.add(text(scene, bx + 36 * u, by + 25 * u, 'toucher pour changer', 11, UI.softCss).setDepth(4));
+        layer.add(text(scene, bx + 36 * u, by + 25 * u, `tient ~${TIRES[comp].life} s · toucher`, 11, UI.softCss).setDepth(4));
         layer.add(scene.add.zone(bx + bw / 2, by + bh / 2, bw, bh).setInteractive().setDepth(5)).on('pointerdown', () => onCycle(slot));
       });
     },

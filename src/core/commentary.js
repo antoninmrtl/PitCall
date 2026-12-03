@@ -14,6 +14,7 @@ export function comment(e, r, rng = Math.random) {
   let text = null;
   if (e.type === 'pass') text = e.place === 1 ? `${A} prend la tête !` : pick(rng, [`${A} passe ${B}`, `${A} déborde ${B}`, `${A} prend la place de ${B}`, `Dépassement de ${A} sur ${B}`]);
   else if (e.type === 'duel') text = pick(rng, [`${A} se porte à la hauteur de ${B}`, `${A} et ${B} roue dans roue`, `${A} tente l'extérieur sur ${B}`]);
+  else if (e.type === 'duelFail') text = pick(rng, [`${B} ferme la porte à ${A}`, `${B} résiste à ${A}`, `${A} doit renoncer face à ${B}`]);
   else if (e.type === 'crash') text = e.out ? `${A} finit dans le décor` : `Tête-à-queue pour ${A}`;
   else if (e.type === 'puncture') text = `Crevaison pour ${A} !`;
   else if (e.type === 'broken') text = `Moteur cassé pour ${A}`;

@@ -22,7 +22,7 @@ export function rivalOrders(r) {
     // réflexe : une voiture attaquée par une autre écurie se défend (si l'écurie a l'énergie)
     for (let i = 0; i < ranked.length - 1; i++) {
       const c = ranked[i], b = ranked[i + 1];
-      if (c.team === team && running(c) && !c.pit && b.team !== team && r.t < b.attackUntil && c.s - b.s < cfg.MIN_GAP + 4 && r.t >= c.readyAt && r.rng() < 0.08) out.push({ car: c.id, kind: 'defend' });
+      if (c.team === team && running(c) && !c.pit && b.team !== team && r.t < b.attackUntil && c.s - b.s < cfg.MIN_GAP + 4 && r.t >= c.readyAt && r.rng() < 0.005) out.push({ car: c.id, kind: 'defend' });
     }
     if (r.rng() > 0.04) continue; // en moyenne une décision toutes les ~0,4 s par écurie
     for (let i = 0; i < ranked.length; i++) {

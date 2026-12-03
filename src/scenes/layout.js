@@ -11,7 +11,7 @@ export function computeLayout(w, h) {
   const portrait = cw / ch < 0.95;
   let track, strip, panel;
   if (portrait) {
-    const panelH = clamp(ch * 0.36, 234, 300);
+    const panelH = clamp(ch * 0.29, 226, 252); // cartes compactes : la piste garde le plus de place
     const trackH = ch - 2 * m - 2 * gap - stripH - panelH;
     track = R(m, m, cw - 2 * m, trackH);
     strip = R(m, m + trackH + gap, cw - 2 * m, stripH);

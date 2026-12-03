@@ -56,6 +56,7 @@ export class Juice {
     this.scene.inTrack = true;
     const t = this.scene.add.text(x, y, str, { fontFamily: FONT, fontStyle: '600', fontSize: `${Math.round(size * u)}px`, color, stroke: '#ffffff', strokeThickness: 5 * u })
       .setOrigin(0.5).setDepth(25).setScale(0.3 / z).setResolution(2 * Math.max(1, z));
+    if (v.width > 0) { const hw = Math.min(v.width / 2, t.width / (2 * z) + 4 * u / z); t.x = Math.max(v.x + hw, Math.min(v.x + v.width - hw, t.x)); } // jamais coupé au bord
     this.scene.inTrack = false;
     this.scene.tweens.add({ targets: t, scale: 1 / z, duration: 220, ease: 'Back.easeOut' });
     this.scene.tweens.add({ targets: t, y: y - 34 * u / z, alpha: 0, delay: hold, duration: 480, ease: 'Sine.easeIn', onComplete: () => t.destroy() });

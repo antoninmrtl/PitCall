@@ -50,11 +50,15 @@ export class PodiumScene extends MenuScene {
       if (!res.dailySaved) { res.dailySaved = true; res.dailyRecord = saveDaily(dailySeed(), res.pts[PLAYER]); } // une seule fois, même si l'écran est redessiné
       this.dailyRecord = res.dailyRecord;
     }
+    // course rapide / défi : on raconte aussi la course (dépassements, rival, meilleur tour)
+    const singleExtra = [{ left: 'Dépassements', right: String(res.passes) }];
+    if (res.rival) singleExtra.push({ left: `Rival ${DRIVERS[res.rival.id].split(' ')[0]}`, right: res.rival.beaten ? 'Battu' : 'Devant toi', rightColor: res.rival.beaten ? UI.greenCss : UI.softCss });
+    if (r.best) singleExtra.push({ left: `Meilleur tour · ${DRIVERS[r.best.car].split(' ')[0]}`, right: `${r.best.time.toFixed(1).replace('.', ',')} s`, rightColor: '#8c4fe0' });
     const last = seasonOver(s);
     buildScreen(this, L, {
       kicker: isSingle() ? (G.mode === 'daily' ? 'Défi du jour' : 'Course rapide') : `Saison ${s.year} · course ${s.raceIndex}/${cfg.RACES}`, title: 'Arrivée', tint: winner ? TEAMS[winner.team].color : undefined,
       right: isSingle() ? null : this.link('Classements', () => this.scene.start('standings', { back: 'podium' })),
-      blocks: [podium(this, L, r), rows(this, L, carRows, 'Tes voitures'), (isSingle() ? rows(this, L, [{ left: G.mode === 'daily' ? 'Défi du jour' : 'Course rapide', right: `${res.pts[PLAYER]} pts` }, ...(G.mode === 'daily' ? [{ left: this.dailyRecord ? 'Nouveau record du jour' : 'Record du jour', right: `${loadDaily(dailySeed())} pts`, rightColor: this.dailyRecord ? '#c9971a' : UI.inkCss }] : [])], 'Résultat') : rows(this, L, money, `Gains : +${res.money} € · budget ${s.money} €`)), ...(medals.length ? [infoRows(this, L, medals.length > 1 ? 'Nouvelles médailles' : 'Nouvelle médaille', medals)] : [])],
+      blocks: [podium(this, L, r), rows(this, L, carRows, 'Tes voitures'), (isSingle() ? rows(this, L, [{ left: G.mode === 'daily' ? 'Défi du jour' : 'Course rapide', right: `${res.pts[PLAYER]} pts` }, ...singleExtra, ...(G.mode === 'daily' ? [{ left: this.dailyRecord ? 'Nouveau record du jour' : 'Record du jour', right: `${loadDaily(dailySeed())} pts`, rightColor: this.dailyRecord ? '#c9971a' : UI.inkCss }] : [])], 'Résultat') : rows(this, L, money, `Gains : +${res.money} € · budget ${s.money} €`)), ...(medals.length ? [infoRows(this, L, medals.length > 1 ? 'Nouvelles médailles' : 'Nouvelle médaille', medals)] : [])],
       bottom: buttons(this, L, isSingle()
         ? [...(G.mode === 'quick' ? [{ label: 'Nouvelle course rapide', onTap: () => { startSingle(false); this.scene.start('race'); } }] : []),
           { label: 'Menu', kind: 'tint', onTap: () => { endSingle(); this.scene.start('title'); } }]
