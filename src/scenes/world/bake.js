@@ -3,10 +3,10 @@
 // Les textes peints au sol (numéros de stands, « PIT », publicités) sont ajoutés à la cuisson.
 import { FONT } from '../art.js';
 
-const TILE = 2048, BUDGET = 17e6; // pixels de texture au total (~68 Mo de mémoire graphique)
+const TILE = 2048, BUDGET = 20e6; // pixels de texture au total (~80 Mo de mémoire graphique)
 
 export function bake(scene, B, drawFn, labels = [], depth = 0) {
-  const k = Math.max(1, Math.min(4, Math.sqrt(BUDGET / Math.max(1, B.w * B.h))));
+  const k = Math.max(1, Math.min(5, Math.sqrt(BUDGET / Math.max(1, B.w * B.h))));
   const tg = scene.make.graphics({ x: 0, y: 0, add: false });
   drawFn(tg);
   tg.setScale(k);

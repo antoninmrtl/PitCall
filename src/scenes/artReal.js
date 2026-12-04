@@ -41,9 +41,9 @@ export function drawTrackReal(g, box, fit, track, u, hooks = {}) {
   for (let y = box.y + band, k = 1; y < box.y + box.h; y += band, k++) {
     if (k % 2) continue;
     const hh = Math.min(band, box.y + box.h - y), inset = y + hh > box.y + box.h - rad ? rad : 0;
-    g.fillStyle(0xffffff, 0.025).fillRect(box.x + inset, y, box.w - 2 * inset, hh);
+    g.fillStyle(0xffffff, 0.04).fillRect(box.x + inset, y, box.w - 2 * inset, hh);
   }
-  const dots = Math.min(14000, Math.floor((box.w * box.h) / (5 * u) ** 2));
+  const dots = Math.min(32000, Math.floor((box.w * box.h) / (3.4 * u) ** 2));
   for (let k = 0; k < dots; k++) {
     const x = box.x + 3 * u + rng() * (box.w - 6 * u), y = box.y + 3 * u + rng() * (box.h - 6 * u);
     g.fillStyle(pick(rng, GRASS), 0.55).fillRect(x, y, (0.6 + rng()) * u, (0.6 + rng()) * u);
@@ -53,6 +53,11 @@ export function drawTrackReal(g, box, fit, track, u, hooks = {}) {
     if (inBox(x, y, 30 * u)) g.fillStyle(0x8a7a40, 0.08).fillEllipse(x, y, (40 + rng() * 60) * u, (24 + rng() * 40) * u);
   }
 
+  for (let k = 0; k < 900; k++) { // touffes d'herbe plus foncées et petites fleurs (détail visible caméra proche)
+    const x = box.x + 6 * u + rng() * (box.w - 12 * u), y = box.y + 6 * u + rng() * (box.h - 12 * u);
+    if (rng() < 0.85) { g.fillStyle(0x1f3317, 0.45).fillEllipse(x, y, (1.6 + rng() * 2) * u, (1 + rng()) * u); }
+    else g.fillStyle(rng() < 0.6 ? 0xe9e4c8 : 0xe7c94a, 0.75).fillCircle(x, y, 0.32 * u);
+  }
   hooks.ground?.();
   if (hooks.runoff) hooks.runoff(); else {
   // 2. dégagements : bacs à graviers à l'extérieur des virages (grain + bord)
@@ -93,10 +98,25 @@ export function drawTrackReal(g, box, fit, track, u, hooks = {}) {
   for (const p of pts) g.fillStyle(0x000000, 0.05).fillCircle(p.x + 2 * u, p.y + 3 * u, W / 2 + 5 * u);
   for (const p of pts) g.fillStyle(REAL.edge, 1).fillCircle(p.x, p.y, W / 2 + 1.4 * u);
   for (const p of pts) g.fillStyle(REAL.asphalt, 1).fillCircle(p.x, p.y, W / 2);
-  for (let i = 0; i < n; i++) for (let k = 0; k < 7; k++) {
-    const o = (rng() - 0.5) * W * 0.92, f = frame[i], t = (rng() - 0.5) * 4 * u;
-    const x = pts[i].x + f.nx * o + f.tx * t, y = pts[i].y + f.ny * o + f.ty * t;
-    g.fillStyle(rng() < 0.5 ? 0x4a4c52 : 0x27292d, 0.5).fillRect(x, y, 0.8 * u, 0.8 * u);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 18; k++) {
+    const o = (rng() - 0.5) * W * 0.94, f = frame[i], t = (rng() - 0.5) * 4 * u;
+    const x = pts[i].x + f.nx * o + f.tx * t, y = pts[i].y + f.ny * o + f.ty * t, z = (0.35 + rng() * 0.45) * u;
+    const r = rng(); g.fillStyle(r < 0.45 ? 0x4a4c52 : r < 0.9 ? 0x27292d : 0x6d7078, r < 0.9 ? 0.5 : 0.7).fillRect(x, y, z, z);
+  }
+  // fissures colmatées au goudron (fins traits sinueux brillants)
+  for (let k = 0; k < 40; k++) {
+    const i = Math.floor(rng() * n), f = frame[i]; let o = (rng() - 0.5) * W * 0.8, a = at(i, o);
+    for (let m = 1; m < 6 + rng() * 8; m++) {
+      const j = (i + m) % n; o += (rng() - 0.5) * W * 0.12; o = Math.max(-W * 0.45, Math.min(W * 0.45, o)); const b = at(j, o);
+      g.lineStyle(0.5 * u, 0x111214, 0.55).lineBetween(a.x, a.y, b.x, b.y); a = b;
+    }
+  }
+  // grilles d'évacuation le long du bord, sur les lignes droites
+  for (let i = 0; i < n; i += 9) {
+    if (corner(i)) continue;
+    const f = frame[i], p = at(i, outSide(i) * (W / 2 - 3.6 * u)), L = 2.6 * u, w = 1.1 * u;
+    g.fillStyle(0x0d0e10, 0.8).fillPoints([{ x: p.x - f.tx * L - f.nx * w, y: p.y - f.ty * L - f.ny * w }, { x: p.x + f.tx * L - f.nx * w, y: p.y + f.ty * L - f.ny * w }, { x: p.x + f.tx * L + f.nx * w, y: p.y + f.ty * L + f.ny * w }, { x: p.x - f.tx * L + f.nx * w, y: p.y - f.ty * L + f.ny * w }], true);
+    for (let m = -2; m <= 2; m++) g.lineStyle(0.25 * u, 0x6d7078, 0.8).lineBetween(p.x + f.tx * m * 1.1 * u - f.nx * w, p.y + f.ty * m * 1.1 * u - f.ny * w, p.x + f.tx * m * 1.1 * u + f.nx * w, p.y + f.ty * m * 1.1 * u + f.ny * w);
   }
   // rapiéçages d'asphalte plus récent (quelques plaques)
   for (let k = 0; k < 5; k++) {
@@ -112,6 +132,12 @@ export function drawTrackReal(g, box, fit, track, u, hooks = {}) {
     const p = at(i, line[i] * W);
     g.fillStyle(0x15161a, 0.07).fillCircle(p.x, p.y, W * 0.2);
     g.fillStyle(0x15161a, 0.05).fillCircle(p.x, p.y, W * 0.11);
+  }
+  // « billes » de gomme : petits débris sombres hors de la trajectoire, à l'extérieur des virages
+  for (let i = 0; i < n; i++) {
+    if (!corner(i)) continue;
+    const side = -Math.sign(frame[i].curv);
+    for (let k = 0; k < 6; k++) { const o = side * W * (0.22 + rng() * 0.24), p = at(i, o); g.fillStyle(0x0c0d10, 0.5).fillCircle(p.x + (rng() - 0.5) * 3 * u, p.y + (rng() - 0.5) * 3 * u, (0.25 + rng() * 0.35) * u); }
   }
   // traces de freinage avant les virages (paires de traits noirs)
   for (let i = 0; i < n; i++) {
@@ -140,6 +166,16 @@ export function drawTrackReal(g, box, fit, track, u, hooks = {}) {
     g.fillStyle(KERB[Math.floor(i / 3) % 2], 1).fillPoints(q, true);
     const e = [at(i, o1), at(b, o1), at(b, o1 + s * 0.8 * u), at(i, o1 + s * 0.8 * u)];
     g.fillStyle(0x000000, 0.2).fillPoints(e, true);
+    const h = [at(i, o0 + s * kw * 0.15), at(b, o0 + s * kw * 0.15), at(b, o0 + s * kw * 0.3), at(i, o0 + s * kw * 0.3)];
+    g.fillStyle(0xffffff, 0.18).fillPoints(h, true);
+    if (rng() < 0.45) { const m = at(i, o0 + s * kw * 0.5); g.fillStyle(0x0c0d10, 0.22).fillEllipse(m.x, m.y, kw * 1.6, kw * 0.7); }
+  }
+  for (let i = 0; i < n; i += 3) { // terre arrachée là où les voitures sortent large
+    const j = (i + n - 8) % n; if (!corner(j) || corner(i) || rng() < 0.5) continue;
+    const s = -Math.sign(frame[j].curv), p = at(i, s * (W / 2 + kw + 3 * u));
+    if (!clearOf(p.x, p.y, W * 0.7, i)) continue;
+    g.fillStyle(0x6b5536, 0.45).fillEllipse(p.x, p.y, (6 + rng() * 6) * u, (2.5 + rng() * 2) * u);
+    for (let k = 0; k < 6; k++) g.fillStyle(0x4a3b26, 0.6).fillCircle(p.x + (rng() - 0.5) * 8 * u, p.y + (rng() - 0.5) * 4 * u, 0.4 * u);
   }
   // grille de départ : emplacements en équerre, numéros peints en traits
   for (let k = 0; k < 6; k++) {

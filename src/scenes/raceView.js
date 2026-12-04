@@ -46,7 +46,7 @@ export class RaceView {
     let per = 0;
     for (let i = 0; i < track.n; i++) { const a = track.pts[i], b = track.pts[(i + 1) % track.n]; per += Math.hypot(b[0] - a[0], b[1] - a[1]); }
     this.ppm = (per * this.fit.s) / scene.cfg.LAP; // px par mètre
-    this.carLen = Math.max(11 * u, Math.min(27 * u, this.ppm * scene.cfg.MIN_GAP * 0.95));
+    this.carLen = Math.max(11 * u, Math.min(30 * u, this.ppm * scene.cfg.MIN_GAP * 1.05));
     this.line = racingLine(track);
     this.sprites = [];
     // postes de commissaires (un par secteur), à l'extérieur de la piste
@@ -109,19 +109,19 @@ export class RaceView {
   }
   /** Phares (2 faisceaux en couches + point brillant) et feux arrière (rampe, halo, reflet rouge au sol la nuit, plus fort au freinage). */
   carLights(c, sp, p, dx, dy) {
-    const g = this.glow, L = this.carLen, nt = this.nightK, nx = -dy, ny = dx, lamp = 0.35 + 0.65 * nt;
+    const g = this.glow, L = this.carLen, nt = this.nightK, nx = -dy, ny = dx, lamp = nt; // de jour : seulement le point des phares, faisceaux et halos à la nuit tombée
     for (const sd of [-1, 1]) {
       const hx = p.x + dx * L * 0.47 + nx * L * 0.25 * sd, hy = p.y + dy * L * 0.47 + ny * L * 0.25 * sd;
-      for (const [far, wd, a] of [[L * (1.7 + 1.8 * nt), L * 0.62, 0.04], [L * (1.1 + 1.1 * nt), L * 0.34, 0.06]]) {
+      if (lamp > 0.02) for (const [far, wd, a] of [[L * (1.7 + 1.8 * nt), L * 0.62, 0.04], [L * (1.1 + 1.1 * nt), L * 0.34, 0.06]]) {
         const cx = hx + dx * far + nx * L * 0.12 * sd, cy = hy + dy * far + ny * L * 0.12 * sd;
         g.fillStyle(0xfff1c8, a * lamp).fillTriangle(hx, hy, cx - nx * wd, cy - ny * wd, cx + nx * wd, cy + ny * wd);
       }
-      g.fillStyle(0xfff6e0, 0.14 * lamp).fillCircle(hx, hy, L * 0.2);
-      g.fillStyle(0xffffff, 0.6 * lamp).fillCircle(hx, hy, L * 0.07);
+      if (lamp > 0.02) g.fillStyle(0xfff6e0, 0.14 * lamp).fillCircle(hx, hy, L * 0.2);
+      g.fillStyle(0xffffff, 0.3 + 0.4 * lamp).fillCircle(hx, hy, L * 0.045);
     }
     const tk = Math.min(1, 0.22 + 0.4 * nt + 0.8 * (c.finished ? 0 : sp.brake || 0)), bx = p.x - dx * L * 0.47, by = p.y - dy * L * 0.47;
     if (nt > 0.15) { const len = L * (0.7 + 0.6 * tk), wd = L * 0.4; g.fillStyle(0xff2a1a, 0.07 * tk * nt).fillTriangle(bx + nx * L * 0.3, by + ny * L * 0.3, bx - nx * L * 0.3, by - ny * L * 0.3, bx - dx * len, by - dy * len); g.fillStyle(0xff2a1a, 0.05 * tk * nt).fillEllipse(bx - dx * len * 0.4, by - dy * len * 0.4, wd * 2, wd * 2); }
-    g.fillStyle(0xff2a1a, 0.14 * tk).fillCircle(bx, by, L * (0.28 + 0.16 * tk));
+    g.fillStyle(0xff2a1a, 0.1 * tk).fillCircle(bx, by, L * (0.2 + 0.2 * tk));
     for (const sd of [-1, 1]) {
       const tx = bx + nx * L * 0.27 * sd, ty = by + ny * L * 0.27 * sd;
       g.fillStyle(0xff2a1a, 0.22 * tk).fillCircle(tx, ty, L * 0.13);
