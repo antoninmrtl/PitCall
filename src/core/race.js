@@ -220,10 +220,10 @@ export function step(r, dt) {
     const a = c.ahead;
     if (c.duel != null) { // côte à côte : il pousse pour passer ; une défense lui ferme la porte
       const o = r.cars[c.duel];
-      target *= (r.t < c.attackUntil ? 1.09 : 1.06) * (o && r.t < o.defendUntil ? 0.94 : 1);
+      target *= (r.t < c.attackUntil ? 1.09 : 1.06) * (o && r.t < o.defendUntil && !o.puncture ? 0.94 : 1);
     }
     else if (a && pf < 0.92 && a.s - c.s < 14) target *= 0.985; // air sale : collé derrière, on perd de l'appui en virage
-    if (r.t < c.defendUntil && r.cars.some((o) => o.duel === c.id)) target *= 1.05; // en défense : il tient l'intérieur et freine tard
+    if (r.t < c.defendUntil && !c.puncture && r.cars.some((o) => o.duel === c.id)) target *= 1.05; // en défense : il tient l'intérieur et freine tard
     // personne ne double la voiture de sécurité : on reste derrière elle
     const S = r.scCar;
     if (S && S.state !== 'park' && !S.inPit) { const d = scAhead(r, c); if (d > 0 && d < 45) target = Math.min(target, S.v + (d - cfg.MIN_GAP * 1.6) * 1.2); }
@@ -294,10 +294,13 @@ export function step(r, dt) {
     const gap = f.s - b.s;
     if (b.duel === f.id || f.duel === b.id) continue; // déjà côte à côte
     const atkB = r.t < b.attackUntil, defF = r.t < f.defendUntil;
-    const blocked = !!r.sc || (defF && !atkB) || r.t < (b.noPassUntil || 0); // la défense arrête tout… sauf une attaque
+    // voiture handicapée devant (crevaison, ou nettement plus lente) : elle ne peut pas fermer la porte, on la passe dès qu'on la rattrape
+    const crippled = f.puncture || f.want < b.want * 0.85;
+    const blocked = !!r.sc || (!crippled && ((defF && !atkB) || r.t < (b.noPassUntil || 0))); // la défense arrête tout… sauf une attaque
     if (defF && !atkB && b.duel == null) b.pass = 0; // attaque finie face à une défense : tout est à refaire
     if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked) b.pass += (b.want - f.want) * dt * r.passMul[b.team] * (atkB ? cfg.ATTACK_PASS : 1) * (defF ? (cfg.DEFEND_STOP ?? 0.4) : 1) * passZone(r, b.s);
     // roue contre roue : petit risque d'accrochage, plus fort en attaque et en plein virage
+    if (crippled && !blocked && gap < cfg.MIN_GAP + 4 && b.duel == null && r.t > (b.spin || 0)) { b.duel = f.id; b.duelUntil = r.t + 3.5; ev.push({ type: 'duel', car: b.id, over: f.id }); continue; }
     if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked && r.t > (b.spin || 0) && r.t > 5) {
       const risk = (cfg.CRASH_RATE ?? 0.011) * (r.t < b.attackUntil ? 2.2 : 1) * (passZone(r, b.s) < 0.8 ? 2 : 0.6);
       if (rng() < risk * dt) crash(r, b, f, ev);

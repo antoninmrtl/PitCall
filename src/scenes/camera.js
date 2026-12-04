@@ -49,7 +49,7 @@ export class CamDirector {
 
   update(dt, view, r, shake, anyCar) {
     const L = this.scene.L, box = L.track, mine = r.cars.filter((c) => c.team === PLAYER);
-    let tx = box.x + box.w / 2, ty = box.y + box.h / 2, tz = 1, trot = 0;
+    let tx = box.x + box.w / 2, ty = box.y + box.h / 2, tz = 1, trot = 0, key = null; // key = voiture qui doit rester à l'image
     const follow = (c) => { const sp = view.sprites[c.id]; tx = sp.x; ty = sp.y; return sp; };
     const ranked = standings(r), live = ranked.filter((c) => !c.out && !c.finished);
     // Réalisateur : change de plan toutes les 5 s, comme une vraie retransmission
@@ -63,8 +63,8 @@ export class CamDirector {
       mode = this.shot;
     }
     if (this.focusId != null) { follow(r.cars[this.focusId]); tz = 5.2; } // stand : caméra collée à la voiture et à l'équipe
-    else if (mode === 'tv') { const p = this.tvPoint(view, r, anyCar); tx = p.x; ty = p.y; tz = 4.2; }
-    else if (mode === 'fight') { const p = this.tvPoint(view, r, true); tx = p.x; ty = p.y; tz = 3.3; }
+    else if (mode === 'tv') { const p = this.tvPoint(view, r, anyCar); tx = p.x; ty = p.y; tz = 4.2; key = view.sprites[this.tvTarget?.[0] ?? ranked[0].id]; }
+    else if (mode === 'fight') { const p = this.tvPoint(view, r, true); tx = p.x; ty = p.y; tz = 3.3; key = view.sprites[this.tvTarget?.[0] ?? ranked[0].id]; }
     else if (mode === 'A' || mode === 'B') { follow(mine[mode === 'A' ? 0 : 1]); tz = 4.4; }
     else if (mode === 'chase') { const sp = follow(mine[0]); tz = 4.4; trot = -(sp.angle + Math.PI / 2); }
     else if (mode === 'chaseAny') { const sp = follow(r.cars[this.shotCar ?? 0]); tz = 4.2; trot = -(sp.angle + Math.PI / 2); }
@@ -78,7 +78,11 @@ export class CamDirector {
       const sp = view.sprites[c.id];
       if (!this.spot || this.spotCar !== c.id || Math.hypot(sp.x - this.spot.x, sp.y - this.spot.y) > view.ppm * 55 && this.spotPassed) { this.spot = view.carPos(c, -60); this.spotCar = c.id; this.spotPassed = false; }
       if (Math.hypot(sp.x - this.spot.x, sp.y - this.spot.y) < view.ppm * 12) this.spotPassed = true;
-      tx = this.spot.x + (sp.x - this.spot.x) * 0.45; ty = this.spot.y + (sp.y - this.spot.y) * 0.45; tz = 3.2;
+      tx = this.spot.x + (sp.x - this.spot.x) * 0.45; ty = this.spot.y + (sp.y - this.spot.y) * 0.45; tz = 3.2; key = sp;
+    }
+    if (key) { // jamais un plan d'herbe vide : la voiture suivie reste dans le cadre (marge de 30 %)
+      const hw = (box.w / (2 * tz)) * 0.7, hh = (box.h / (2 * tz)) * 0.7;
+      tx = Math.max(key.x - hw, Math.min(key.x + hw, tx)); ty = Math.max(key.y - hh, Math.min(key.y + hh, ty));
     }
     const k = Math.min(1, dt * 4);
     this.zoom += (tz - this.zoom) * k;

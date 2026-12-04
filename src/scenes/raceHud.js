@@ -200,7 +200,10 @@ export class RaceHud {
     const shake = time < this.shakeUntil ? Math.sin(time / 18) * 4 * u : 0;
     const bx = E.x + 12 * u + shake, by = E.y + 30 * u, bw = E.w - 24 * u, bh = 11 * u;
     g.fillStyle(UI.muted, 1).fillRoundedRect(bx, by, bw, bh, bh / 2);
-    g.fillStyle(e < cfg.DEFEND_COST ? 0xff9500 : UI.green, 1).fillRoundedRect(bx, by, Math.max(bh, (bw * e) / max), bh, bh / 2);
+    const full = e >= max - 0.5 && s.phase === 'race', pulse = full ? 0.5 + 0.5 * Math.sin(time / 140) : 0; // énergie pleine = recharge perdue : on le montre
+    g.fillStyle(e < cfg.DEFEND_COST ? 0xff9500 : full ? UI.yellow : UI.green, full ? 0.75 + 0.25 * pulse : 1).fillRoundedRect(bx, by, Math.max(bh, (bw * e) / max), bh, bh / 2);
+    if (full) g.lineStyle(2 * u, UI.yellow, 0.25 + 0.5 * pulse).strokeRoundedRect(bx - 2 * u, by - 2 * u, bw + 4 * u, bh + 4 * u, bh / 2 + 2 * u);
+    if (this.eFull !== full) { this.eFull = full; this.eLabel.setText(full ? 'Énergie pleine : utilise-la' : 'Énergie'); setCol(this.eLabel, full ? UI.accentCss : UI.softCss); this.eVal.setX(this.eLabel.x + this.eLabel.width + 10 * u); }
     for (let k = cfg.DEFEND_COST; k < max; k += cfg.DEFEND_COST) g.fillStyle(0xffffff, 1).fillRect(bx + (bw * k) / max - u, by, 2 * u, bh);
     this.eVal.setText(String(Math.floor(e)));
     let rx = E.x + E.w - 12 * u;

@@ -121,9 +121,11 @@ export class RaceScene extends Phaser.Scene {
     if (this.paused || this.phase !== 'race') return;
     if (order(r, c.id, kind)) {
       const p = this.view.sprites[c.id], u = this.L.u;
-      if (kind === 'attack') { this.attacks++; sfx.attackSound(); this.director.punch = 0.06; this.juice.trauma = Math.min(1, this.juice.trauma + 0.08); this.juice.pop(p.x, p.y - 20 * u, 'Attaque', '#d95a00', 17, 250); }
-      else if (kind === 'defend') { sfx.defendSound(); this.juice.pop(p.x, p.y - 20 * u, 'Défense', '#1d8aa8', 17, 250); }
-      else { sfx.coinSound(); this.juice.pop(p.x, p.y - 20 * u, 'Éco', '#1f8a3c', 17, 250); }
+      if (kind === 'attack') { this.attacks++; sfx.attackSound(); this.director.punch = 0.06; this.juice.trauma = Math.min(1, this.juice.trauma + 0.08); this.juice.pop(p.x, p.y - 20 * u, `Attaque +${fr(this.cfg.ATTACK_BONUS * 100, 0)} % · ${this.cfg.ATTACK_TIME} s`, '#d95a00', 17, 420);
+        const ah = r.cars.filter((o) => o !== c && !o.out && !o.pit && !o.finished && o.s > c.s).sort((x, y) => x.s - y.s)[0]; // voiture juste devant
+        if (ah && ah.s - c.s < 150) c.atkInfo = { until: c.attackUntil, ahead: ah.id, gap: (ah.s - c.s) / Math.max(5, c.v) }; } // pour dire ensuite ce que l'attaque a rapporté
+      else if (kind === 'defend') { sfx.defendSound(); this.juice.pop(p.x, p.y - 20 * u, `Défense · bloque ${this.cfg.DEFEND_TIME} s`, '#1d8aa8', 17, 420); }
+      else { sfx.coinSound(); this.juice.pop(p.x, p.y - 20 * u, `Éco · recharge ${this.cfg.ECO_TIME} s`, '#1f8a3c', 17, 420); }
       if (r.energy[PLAYER] < this.cfg.ATTACK_COST) this.tip('energy', 'L’énergie est partagée par A et B. « Éco » la recharge et refroidit le moteur.');
       if (c.heat >= this.cfg.HEAT_WARN) this.tip('heat', 'Moteur trop chaud ! Encore des attaques et il peut casser. Passe en Éco.');
     } else {
@@ -132,6 +134,19 @@ export class RaceScene extends Phaser.Scene {
       if (!c.finished && !c.out && r.energy[PLAYER] < need) this.hud.denyEnergy();
       const why = c.out || c.finished ? null : c.pit ? 'Voiture au stand' : r.sc && kind !== 'eco' ? 'Voiture de sécurité : seulement Éco' : r.t < c.readyAt ? `Ordre possible dans ${fr(c.readyAt - r.t)} s` : r.energy[PLAYER] < need ? `Pas assez d'énergie : il en faut ${need}` : null;
       if (why) this.hud.say(`${c.slot ? 'B' : 'A'} · ${why}`, true);
+    }
+  }
+
+  /** Fin d'une attaque : écart gagné (ou non) sur la voiture visée, pour voir l'effet de l'ordre. */
+  attackResults() {
+    const r = this.race, u = this.L.u;
+    for (const c of r.cars) {
+      const k = c.atkInfo; if (!k || r.t < k.until) continue;
+      c.atkInfo = null;
+      const a = r.cars[k.ahead], sp = this.view.sprites[c.id];
+      if (!a || c.out || c.pit || a.s < c.s) continue; // dépassement réussi : le « +1 » le dit déjà
+      const d = k.gap - (a.s - c.s) / Math.max(5, c.v);
+      this.juice.pop(sp.x, sp.y - 22 * u, d > 0.05 ? `Écart −${fr(d, 1)} s` : 'Attaque sans effet', d > 0.05 ? UI.greenCss : UI.softCss, 15, 500);
     }
   }
 
@@ -175,6 +190,7 @@ export class RaceScene extends Phaser.Scene {
       else { this.acc += realDt * this.juice.timeScale(time); let k = 0; while (this.acc >= SUB && k++ < 3) { this.acc -= SUB; this.tick(SUB); } if (this.acc > SUB) this.acc = SUB; }
     }
     this.view.update(time);
+    if (this.phase === 'race') this.attackResults();
     const pc = this.pitSlot !== null ? r.cars.find((c) => c.team === PLAYER && c.slot === this.pitSlot) : null;
     this.director.focusId = pc && (pc.pit || pc.pitReq) ? pc.id : null;
     this.director.update(realDt, this.view, r, this.juice.shake, false);

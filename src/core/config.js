@@ -9,7 +9,7 @@ export const CONFIG = {
   YEAR_GROWTH: 0.3,           // … et ça à chaque nouvelle saison (tu gardes une partie de ton garage)
   DRIVER_SPREAD: 0.36,         // écart de talent entre pilotes (m/s)
   NOISE: 0.018,                // forme du moment : ±1,8 % qui varie doucement
-  GRID_GAP: 9,                 // mètres entre deux places sur la grille
+  GRID_GAP: 14,                // mètres entre deux places sur la grille (peloton moins serré au départ)
 
   // dépassements
   MIN_GAP: 7,                  // une voiture ne peut pas être plus près que ça derrière une autre
@@ -46,9 +46,9 @@ export const CONFIG = {
 };
 
 export const TIRES = {
-  soft: { name: 'Tendre', short: 'T', grip: 0.045, life: 24, color: 0xff3b30 },
-  medium: { name: 'Médium', short: 'M', grip: 0.02, life: 50, color: 0xffcc00 },
-  hard: { name: 'Dure', short: 'D', grip: -0.03, life: 70, color: 0xf2f2f2 },
+  soft: { name: 'Tendre', short: 'T', grip: 0.045, life: 34, color: 0xff3b30 },
+  medium: { name: 'Médium', short: 'M', grip: 0.02, life: 58, color: 0xffcc00 },
+  hard: { name: 'Dure', short: 'D', grip: -0.025, life: 88, color: 0xf2f2f2 },
 };
 
 // Améliorations du garage : par niveau.
