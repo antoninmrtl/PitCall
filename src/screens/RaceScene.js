@@ -31,7 +31,7 @@ export class RaceScene extends Phaser.Scene {
     routeCameras(this);
     const s = G.season;
     this.raceNo = s.raceIndex + 1;
-    this.race = G.race = createRace(makeRng(G.mode === 'daily' ? G.seed : (Math.random() * 1e9) | 0), this.cfg, raceSetup(s));
+    this.race = G.race = createRace(makeRng(G.mode === 'daily' ? G.seed : (Math.random() * 1e9) | 0), this.cfg, { ...raceSetup(s), grid: G.grid }); G.grid = null; // grille des qualifs (sinon au hasard)
     this.race.profile = this.profile;
     applyEvent(this.race, s.event);
     this.rivalId = s.rival?.id ?? null; this.attacks = 0;

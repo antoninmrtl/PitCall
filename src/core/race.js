@@ -12,17 +12,19 @@ const mod = (a, n) => ((a % n) + n) % n;
 /** Drapeaux jaunes : le secteur (0..2) de la position s est-il neutralisé ? */
 export const yellowAt = (r, s) => !!r.yellow && Math.floor(mod(s, r.cfg.LAP) / (r.cfg.LAP / 3)) === r.yellow.sec;
 
+/** Vitesse de base de chaque écurie (m/s) pour ces réglages. */
+export const teamSpeeds = (cfg, setup) => [
+  cfg.BASE_SPEED * (1 + UPGRADES.engine.per * setup.levels.engine),
+  ...cfg.RIVAL_SPEED.map((v) => v + cfg.RIVAL_GROWTH * setup.raceIndex + cfg.YEAR_GROWTH * ((setup.year || 1) - 1)),
+];
+
 /**
  * @param rng   hasard reproductible
  * @param cfg   CONFIG
- * @param setup { raceIndex, year?, levels: {engine, aero, battery, tank}, tires?: ['medium', 'medium'], talent?: [6 nombres] }
+ * @param setup { raceIndex, year?, levels: {engine, aero, battery, tank}, tires?: ['medium', 'medium'], talent?: [6 nombres], grid?: [ids, pole d'abord] }
  */
 export function createRace(rng, cfg, setup) {
-  const lv = setup.levels;
-  const teamSpeed = [
-    cfg.BASE_SPEED * (1 + UPGRADES.engine.per * lv.engine),
-    ...cfg.RIVAL_SPEED.map((v) => v + cfg.RIVAL_GROWTH * setup.raceIndex + cfg.YEAR_GROWTH * ((setup.year || 1) - 1)),
-  ];
+  const lv = setup.levels, teamSpeed = teamSpeeds(cfg, setup);
   const cars = [];
   for (let team = 0; team < cfg.TEAMS; team++) {
     for (let k = 0; k < cfg.PER_TEAM; k++) {
@@ -41,7 +43,7 @@ export function createRace(rng, cfg, setup) {
   // grille au hasard ; le joueur part plutôt derrière (places 3 à 6) pour avoir à remonter
   const order = [...cars].sort(() => rng() - 0.5);
   order.sort((a, b) => (a.team === PLAYER) - (b.team === PLAYER) || 0);
-  const grid = [order[0], order[1], ...shuffle(order.slice(2), rng)];
+  const grid = setup.grid ? setup.grid.map((id) => cars[id]) : [order[0], order[1], ...shuffle(order.slice(2), rng)]; // grid : ordre des qualifs
   grid.forEach((c, i) => { c.s = -i * cfg.GRID_GAP; });
   return {
     cfg, rng, t: 0, cars, over: false, finishOrder: [], scCar: { m: SC_PARK, v: 0, state: 'park' },

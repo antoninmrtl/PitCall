@@ -11,6 +11,7 @@ import { TEAMS, UI } from '../scenes/art.js';
 import { buyUpgrade, sponsorOffers } from '../core/season.js';
 import { PLAYER } from '../core/race.js';
 import { G, saveGame } from '../game/state.js';
+import { goToStart } from './QualiScene.js';
 import { coinSound, lightBeep, unlockAudio } from '../platform/audio.js';
 
 const CYCLE = { soft: 'medium', medium: 'hard', hard: 'soft' };
@@ -46,7 +47,7 @@ export class GarageScene extends MenuScene {
         upgradeRows(this, L, s, keys.slice(2), buy),
         choiceRows(this, L, 'Sponsor de la course', sponsorItems(s.offers), s.sponsor, (id) => { s.sponsor = id; lightBeep(); saveGame(); this.build(); }),
       ],
-      bottom: buttons(this, L, [{ label: `Départ · course ${s.raceIndex + 1}`, onTap: () => { unlockAudio(); this.scene.start('race'); } }]),
+      bottom: buttons(this, L, [{ label: `Départ · course ${s.raceIndex + 1}`, onTap: () => { unlockAudio(); goToStart(this); } }]),
     });
   }
 }

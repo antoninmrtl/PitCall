@@ -14,6 +14,7 @@ import { startSingle, endSingle, isSingle, dailySeed } from '../game/modes.js';
 import { loadDaily, saveDaily } from '../platform/storage.js';
 import { fanfare, coinSound } from '../platform/audio.js';
 import { Confetti } from '../scenes/confetti.js';
+import { goToStart } from './QualiScene.js';
 
 export class PodiumScene extends MenuScene {
   constructor() { super('podium'); }
@@ -60,7 +61,7 @@ export class PodiumScene extends MenuScene {
       right: isSingle() ? null : this.link('Classements', () => this.scene.start('standings', { back: 'podium' })),
       blocks: [podium(this, L, r), rows(this, L, carRows, 'Tes voitures'), (isSingle() ? rows(this, L, [{ left: G.mode === 'daily' ? 'Défi du jour' : 'Course rapide', right: `${res.pts[PLAYER]} pts` }, ...singleExtra, ...(G.mode === 'daily' ? [{ left: this.dailyRecord ? 'Nouveau record du jour' : 'Record du jour', right: `${loadDaily(dailySeed())} pts`, rightColor: this.dailyRecord ? '#c9971a' : UI.inkCss }] : [])], 'Résultat') : rows(this, L, money, `Gains : +${res.money} € · budget ${s.money} €`)), ...(medals.length ? [infoRows(this, L, medals.length > 1 ? 'Nouvelles médailles' : 'Nouvelle médaille', medals)] : [])],
       bottom: buttons(this, L, isSingle()
-        ? [...(G.mode === 'quick' ? [{ label: 'Nouvelle course rapide', onTap: () => { startSingle(false); this.scene.start('race'); } }] : []),
+        ? [...(G.mode === 'quick' ? [{ label: 'Nouvelle course rapide', onTap: () => { startSingle(false); goToStart(this); } }] : []),
           { label: 'Menu', kind: 'tint', onTap: () => { endSingle(); this.scene.start('title'); } }]
         : [{ label: last ? 'Bilan de la saison' : 'Garage', onTap: () => this.scene.start(last ? 'seasonEnd' : 'garage') }]),
     });

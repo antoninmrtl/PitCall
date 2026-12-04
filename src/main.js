@@ -1,11 +1,12 @@
 // Point d'entrée : attend la police locale, puis crée le jeu Phaser (chargé par lib/phaser.min.js).
-// Un écran = une scène : accueil, garage, course, podium, classements, bilan de saison.
+// Un écran = une scène : accueil, garage, qualifs, course, podium, classements, bilan de saison.
 import { TitleScene } from './screens/TitleScene.js';
 import { GarageScene } from './screens/GarageScene.js';
 import { RaceScene } from './screens/RaceScene.js';
 import { PodiumScene } from './screens/PodiumScene.js';
 import { StandingsScene } from './screens/StandingsScene.js';
 import { SeasonEndScene } from './screens/SeasonEndScene.js';
+import { QualiScene } from './screens/QualiScene.js';
 import { DPR } from './platform/screen.js';
 
 const parent = document.getElementById('game');
@@ -18,7 +19,7 @@ async function boot() {
     type: Phaser.AUTO, parent, transparent: true, banner: false,
     render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' }, // textures en puissance de 2 (voitures) réduites sans crénelage
     scale: { mode: Phaser.Scale.NONE, width: w, height: h, zoom: 1 / DPR },
-    scene: [TitleScene, GarageScene, RaceScene, PodiumScene, StandingsScene, SeasonEndScene],
+    scene: [TitleScene, GarageScene, QualiScene, RaceScene, PodiumScene, StandingsScene, SeasonEndScene],
   });
   window.__equipier = game; // pour les vérifications (console)
   let pending = 0;

@@ -5,6 +5,7 @@ import { createSeason, seasonOver } from '../core/season.js';
 import { makeRng } from '../core/rng.js';
 import { G, loadGame, saveGame } from '../game/state.js';
 import { startSingle, dailySeed } from '../game/modes.js';
+import { goToStart } from './QualiScene.js';
 import { routeCameras, buildStage, onResize } from '../scenes/stage.js';
 import { Layer, text, button, iconButton, ICONS, italic } from '../scenes/ui.js';
 import { UI, TEAMS } from '../scenes/art.js';
@@ -69,8 +70,8 @@ export class TitleScene extends Phaser.Scene {
     y += list.length * (bh + 10 * u);
     // course rapide et défi du jour : côte à côte
     const hw = (R.w - 10 * u) / 2, best = store.loadDaily(dailySeed());
-    button(this, layer, { x: R.x, y, w: hw, h: 46 * u, label: 'Course rapide', kind: 'tint', color: 0x2e6bff, size: 16, depth: 22, onTap: () => { sfx.unlockAudio(); startSingle(false); this.scene.start('race'); } });
-    button(this, layer, { x: R.x + hw + 10 * u, y, w: hw, h: 46 * u, label: best === null ? 'Défi du jour' : `Défi du jour · ${best} pts`, kind: 'tint', color: 0x8c4fe0, size: 16, depth: 22, onTap: () => { sfx.unlockAudio(); startSingle(true); this.scene.start('race'); } });
+    button(this, layer, { x: R.x, y, w: hw, h: 46 * u, label: 'Course rapide', kind: 'tint', color: 0x2e6bff, size: 16, depth: 22, onTap: () => { sfx.unlockAudio(); startSingle(false); goToStart(this); } });
+    button(this, layer, { x: R.x + hw + 10 * u, y, w: hw, h: 46 * u, label: best === null ? 'Défi du jour' : `Défi du jour · ${best} pts`, kind: 'tint', color: 0x8c4fe0, size: 16, depth: 22, onTap: () => { sfx.unlockAudio(); startSingle(true); goToStart(this); } });
     y += 46 * u + 4 * u;
     layer.add(text(this, R.x, y + 14 * u, `Record ${store.loadBest()} pts · ${store.loadTitles()} titre${store.loadTitles() > 1 ? 's' : ''}`, 13, UI.softCss, [0, 0.5]).setDepth(21));
     layer.add(text(this, L.w - 6 * u, L.h - 4 * u, `v${VERSION}`, 11, UI.softCss, [1, 1]).setDepth(30));
