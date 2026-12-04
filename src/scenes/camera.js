@@ -22,7 +22,7 @@ export class CamDirector {
   constructor(scene, mode) {
     const L = scene.L, box = L.track;
     this.scene = scene; this.mode = mode;
-    this.cam = scene.cameras.main.setViewport(box.x, box.y, box.w, box.h).setBackgroundColor(scene.track?.style?.grass[0] ?? GRASS);
+    this.cam = scene.cameras.main.setViewport(box.x, box.y, box.w, box.h).setBackgroundColor(0x34502a) // herbe du visuel « fin de journée »;
     this.cx = box.x + box.w / 2; this.cy = box.y + box.h / 2; this.zoom = 1; this.rot = 0; this.punch = 0;
     this.tvTarget = null; this.tvUntil = 0;
   }

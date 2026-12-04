@@ -51,7 +51,7 @@ export class TitleScene extends Phaser.Scene {
     const g = layer.add(this.add.graphics().setDepth(20));
     g.fillStyle(TEAMS[PLAYER].color, 1).fillRoundedRect(R.x, R.y + 8 * u, 6 * u, 46 * u, 3 * u);
     layer.add(italic(text(this, R.x + 14 * u, R.y, 'Pit Call', 48, UI.inkCss)).setDepth(21));
-    const tag = layer.add(text(this, R.x + 16 * u, R.y + 60 * u, 'Deux voitures qui roulent seules. Toi, tu donnes les ordres, tu gères les pneus et l’énergie.', 15, '#3a3a3c').setDepth(21).setWordWrapWidth(R.w - 16 * u).setLineSpacing(2));
+    const tag = layer.add(text(this, R.x + 16 * u, R.y + 60 * u, 'Deux voitures qui roulent seules. Toi, tu donnes les ordres, tu gères les pneus et l’énergie.', 15, UI.bodyCss).setDepth(21).setWordWrapWidth(R.w - 16 * u).setLineSpacing(2));
     // boutons
     const list = [];
     if (s) {

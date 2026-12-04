@@ -147,7 +147,7 @@ export class RaceScene extends Phaser.Scene {
     const L = this.L, u = L.u, box = L.track;
     const t = text(this, box.x + box.w / 2, box.y + box.h - 52 * u, str, 15, '#fff', [0.5, 1]).setDepth(31).setWordWrapWidth(box.w - 56 * u).setAlign('center');
     const g = this.add.graphics().setDepth(30);
-    g.fillStyle(UI.ink, 0.88).fillRoundedRect(t.x - t.width / 2 - 14 * u, t.y - t.height - 10 * u, t.width + 28 * u, t.height + 20 * u, 14 * u);
+    g.fillStyle(UI.dark, 0.9).fillRoundedRect(t.x - t.width / 2 - 14 * u, t.y - t.height - 10 * u, t.width + 28 * u, t.height + 20 * u, 14 * u);
     this.toastObj = { t, g };
     for (const o of [t, g]) { o.alpha = 0; this.tweens.add({ targets: o, alpha: 1, duration: 200 }); }
     this.time.delayedCall(4000, () => {

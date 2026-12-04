@@ -2,7 +2,8 @@
 import { UPGRADES, TIRES } from '../core/config.js';
 import { upgradeCost, DRIVERS, sponsorById } from '../core/season.js';
 import { PLAYER, TRAITS } from '../core/race.js';
-import { TEAMS, UI, makeCarTextures } from './art.js';
+import { TEAMS, UI } from './art.js';
+import { makeCarTexturesReal as makeCarTextures } from './artReal.js';
 import { text, card, button, place, italic, slant } from './ui.js';
 import { CONFIG as G_CFG } from '../core/config.js';
 const G_ATK = G_CFG.ATTACK_COST;
@@ -66,7 +67,7 @@ export function upgradeRows(scene, layer, season, keys, onBuy) {
         if (i > 0) g.fillStyle(UI.sep, 1).fillRect(lx, ty, w - 14 * u, Math.max(1, 0.6 * u));
         const name = layer.add(text(scene, lx, ty + 9 * u, up.name, 17, UI.inkCss).setDepth(3));
         layer.add(text(scene, lx, ty + 32 * u, up.desc, 13, UI.softCss).setDepth(3));
-        for (let d = 0; d < season.cfg.UPGRADE_MAX; d++) g.fillStyle(d < lv ? TEAMS[PLAYER].color : 0xe5e5ea, 1).fillCircle(lx + name.width + 14 * u + d * 11 * u, ty + 19 * u, 3.8 * u);
+        for (let d = 0; d < season.cfg.UPGRADE_MAX; d++) g.fillStyle(d < lv ? TEAMS[PLAYER].color : UI.muted, 1).fillCircle(lx + name.width + 14 * u + d * 11 * u, ty + 19 * u, 3.8 * u);
         const bw = 76 * u;
         button(scene, layer, { x: x + w - bw - 10 * u, y: ty + ((rh - 36) / 2) * u, w: bw, h: 36 * u, size: 15, depth: 4,
           label: max ? 'Max' : `${cost} €`, kind: 'tint', color: UI.blue, enabled: !max && season.money >= cost, onTap: () => onBuy(key) });
@@ -121,7 +122,7 @@ export function choiceRows(scene, layer, label, items, selected, onPick) {
         if (it.right) layer.add(text(scene, x + w - 44 * u, ty + (rh / 2) * u, it.right, 15, UI.greenCss, [1, 0.5]).setDepth(3));
         const cx = x + w - 22 * u, cy = ty + (rh / 2) * u;
         if (on) { g.fillStyle(UI.blue, 1).fillCircle(cx, cy, 11 * u); g.lineStyle(2.4 * u, 0xffffff, 1).beginPath().moveTo(cx - 5 * u, cy).lineTo(cx - 1 * u, cy + 4 * u).lineTo(cx + 5 * u, cy - 4 * u).strokePath(); }
-        else g.lineStyle(1.6 * u, 0xc7c7cc, 1).strokeCircle(cx, cy, 11 * u);
+        else g.lineStyle(1.6 * u, 0x5a5e66, 1).strokeCircle(cx, cy, 11 * u);
         layer.add(scene.add.zone(x + w / 2, ty + (rh / 2) * u, w, rh * u).setInteractive().setDepth(5)).on('pointerdown', () => onPick(it.id));
       });
     },
@@ -164,7 +165,7 @@ export function segmented(scene, layer, tabs, active, onTab) {
       tabs.forEach((t, i) => {
         const tx = x + 2 * u + i * tw;
         if (i === active) { slant(g.fillStyle(0x000000, 0.08), tx, y + 4 * u, tw, h - 4 * u, 9 * u); slant(g.fillStyle(0xffffff, 1), tx, y + 2 * u, tw, h - 4 * u, 9 * u); }
-        layer.add(text(scene, tx + tw / 2, y + h / 2, t, 14, i === active ? UI.inkCss : '#3a3a3c', [0.5, 0.5]).setDepth(3));
+        layer.add(text(scene, tx + tw / 2, y + h / 2, t, 14, i === active ? UI.inkCss : UI.bodyCss, [0.5, 0.5]).setDepth(3));
         layer.add(scene.add.zone(tx + tw / 2, y + h / 2, tw, h).setInteractive().setDepth(5)).on('pointerdown', () => onTab(i));
       });
     },

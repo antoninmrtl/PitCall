@@ -35,7 +35,7 @@ export class GarageScene extends MenuScene {
       kicker: `Saison ${s.year} · avant la course ${s.raceIndex + 1}/${cfg.RACES}`, title: 'Garage', sub: `Budget : ${s.money} €`, tint: TEAMS[PLAYER].color,
       right: this.link('Classements', () => this.scene.start('standings', { back: 'garage' })),
       blocks: [
-        ...(s.year === 1 && s.raceIndex === 0 ? [para(this, L, 'Avant chaque course : choisis les pneus de départ, achète une amélioration si tu peux, prends un sponsor. Puis Départ.', 14, '#3a3a3c', 3)] : []),
+        ...(s.year === 1 && s.raceIndex === 0 ? [para(this, L, 'Avant chaque course : choisis les pneus de départ, achète une amélioration si tu peux, prends un sponsor. Puis Départ.', 14, UI.bodyCss, 3)] : []),
         infoRows(this, L, 'Cette course', [
           (() => { const t = buildTrack(trackForRace(s.raceIndex, s.year)); return { title: `Circuit : ${t.name}`, desc: t.desc, dot: t.style.curb[0] }; })(),
           ...(eventById(s.event) ? [{ title: eventById(s.event).name, desc: eventById(s.event).desc, dot: UI.blue }] : []),

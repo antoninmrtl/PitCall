@@ -20,7 +20,7 @@ export function text(scene, x, y, str, size, color = UI.inkCss, origin = [0, 0])
 export function card(g, x, y, w, h, u, r = 14, color = UI.card) {
   const c = Math.min(r * u, h * 0.35);
   const pts = (o) => [{ x: x + o, y: y + o }, { x: x + w - c + o, y: y + o }, { x: x + w + o, y: y + c + o }, { x: x + w + o, y: y + h + o }, { x: x + o, y: y + h + o }];
-  g.fillStyle(UI.ink, 0.1).fillPoints(pts(2.5 * u), true);
+  g.fillStyle(UI.shadow, 0.45).fillPoints(pts(2.5 * u), true);
   g.fillStyle(color, 1).fillPoints(pts(0), true);
 }
 
@@ -51,14 +51,14 @@ export function button(scene, layer, b) {
     draw() {
       const kind = btn.enabled ? b.kind || 'primary' : 'gray', col = b.color ?? UI.blue;
       g.clear();
-      const fill = kind === 'primary' ? col : kind === 'tint' ? col : 0xd5dbe4;
-      const alpha = kind === 'tint' ? 0.16 : 1, s = Math.min(12 * u, b.h * 0.24), lip = 3.5 * u, dy = btn.pressed ? lip * 0.6 : 0;
-      if (kind === 'primary') slant(g.fillStyle(UI.ink, 0.28), b.x, b.y + lip, b.w, b.h, s); // lèvre sombre : on a envie d'appuyer
+      const fill = kind === 'primary' ? col : kind === 'tint' ? col : UI.muted;
+      const alpha = kind === 'tint' ? 0.24 : 1, s = Math.min(12 * u, b.h * 0.24), lip = 3.5 * u, dy = btn.pressed ? lip * 0.6 : 0;
+      if (kind === 'primary') slant(g.fillStyle(UI.shadow, 0.5), b.x, b.y + lip, b.w, b.h, s); // lèvre sombre : on a envie d'appuyer
       slant(g.fillStyle(fill, alpha), b.x, b.y + dy, b.w, b.h, s);
       if (kind === 'primary') slant(g.fillStyle(0xffffff, 0.16), b.x + s * 0.5, b.y + dy, b.w * 0.55, b.h * 0.42, s * 0.42);
       t.setY(b.y + b.h / 2 + dy);
       const css = '#' + col.toString(16).padStart(6, '0');
-      t.setColor(kind === 'primary' ? '#ffffff' : kind === 'tint' ? css : UI.softCss);
+      t.setColor(kind === 'primary' ? '#ffffff' : kind === 'tint' ? UI.inkCss : UI.softCss);
     },
     set(o) { Object.assign(btn, o); if (o.label) t.setText(o.label); btn.draw(); },
     tap() { if (!btn.enabled) { denySound(); return; } b.onTap?.(); },
@@ -75,7 +75,7 @@ export function iconButton(scene, layer, x, y, r, drawIcon, onTap) {
   const u = scene.L.u;
   const g = layer.add(scene.add.graphics().setDepth(30));
   const z = layer.add(scene.add.zone(x, y, Math.max(44 * u, r * 2), Math.max(44 * u, r * 2)).setInteractive().setDepth(31));
-  const redraw = () => { g.clear(); g.fillStyle(0xffffff, 0.92).fillCircle(x, y, r); drawIcon(g, x, y, r); };
+  const redraw = () => { g.clear(); g.fillStyle(UI.dark, 0.82).fillCircle(x, y, r).lineStyle(1 * u, 0x3a3d44, 1).strokeCircle(x, y, r); drawIcon(g, x, y, r); };
   z.on('pointerdown', () => { onTap(); redraw(); });
   redraw();
   return { redraw };

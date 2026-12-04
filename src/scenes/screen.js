@@ -35,7 +35,7 @@ export function buildScreen(scene, layer, o) {
 
   const blocks = o.blocks || [], bottom = o.bottom, two = !L.portrait && blocks.length > 1 && !o.single;
   const cols = two ? splitCols(blocks) : [blocks];
-  const pad = L.cw < 360 ? 14 : 18, headH = 22 + 40 + (o.sub ? 22 : 0) + 34;
+  const pad = L.cw < 360 ? 14 : 18, headH = 22 + 40 + (o.sub ? 22 : 0) + 50; // 50 : marge sous le biseau du bandeau (le texte ne passe jamais dessus)
   const colH = Math.max(...cols.map((c) => c.reduce((s, b) => s + b.h, 0)));
   const needH = two ? pad + headH + Math.max(colH, 0) + pad : pad + headH + colH + (bottom ? bottom.h : 0) + pad;
   const needH2 = two ? pad + headH + cols[1].reduce((s, b) => s + b.h, 0) + (bottom ? bottom.h : 0) + pad : 0;
@@ -47,7 +47,7 @@ export function buildScreen(scene, layer, o) {
   const P = (v) => v * L.u;
   try {
     // bandeau : couleur de l'écran, bord bas en biseau, liseré jaune, découpe plus sombre façon livrée
-    const bandB = P(pad + headH - 4), tilt = Math.min(P(14), L.w * 0.035);
+    const bandB = P(pad + headH - 20), tilt = Math.min(P(14), L.w * 0.035);
     bg.fillStyle(tint, 1).fillPoints([{ x: 0, y: 0 }, { x: L.w, y: 0 }, { x: L.w, y: bandB - tilt }, { x: 0, y: bandB + tilt }], true);
     bg.fillStyle(shade(tint, -0.22), 1).fillPoints([{ x: L.w * 0.62, y: 0 }, { x: L.w, y: 0 }, { x: L.w, y: bandB - tilt }, { x: L.w * 0.78, y: bandB - tilt * 0.36 }], true);
     bg.fillStyle(UI.yellow, 1).fillPoints([{ x: 0, y: bandB + tilt + P(3) }, { x: L.w, y: bandB - tilt + P(3) }, { x: L.w, y: bandB - tilt + P(8) }, { x: 0, y: bandB + tilt + P(8) }], true);
@@ -58,7 +58,7 @@ export function buildScreen(scene, layer, o) {
     if (o.right) o.right(P(x0 + innerW), P(y + 20));
     y += 40;
     if (o.sub) { layer.add(text(scene, P(x0), P(y), o.sub, 15, 'rgba(255,255,255,0.92)').setDepth(2)); y += 22; }
-    y += 34;
+    y += 50;
     cols.forEach((col, ci) => {
       let yy = y;
       for (const b of col) { b.draw(P(x0 + ci * (colW + pad)), P(yy), P(colW)); yy += b.h; }

@@ -30,7 +30,7 @@ export function showSheet(scene, layer, blocks, { anim = true, dim = 0.28 } = {}
   const bg = layer.add(scene.add.graphics().setDepth(36));
   const r = 22 * U;
   bg.fillStyle(UI.bg, 1).fillRoundedRect(sx * U, sy * U, sw * U, (sh + (L.portrait ? 40 : 0)) * U, L.portrait ? { tl: r, tr: r, bl: 0, br: 0 } : r);
-  if (L.portrait) bg.fillStyle(0xc7c7cc, 1).fillRoundedRect((L.cw / 2 - 18) * U, (sy + 6) * U, 36 * U, 5 * U, 2.5 * U); // poignée
+  if (L.portrait) bg.fillStyle(0x5a5e66, 1).fillRoundedRect((L.cw / 2 - 18) * U, (sy + 6) * U, 36 * U, 5 * U, 2.5 * U); // poignée
   // contenu, construit avec une unité réduite si besoin
   const first = layer.list.length;
   L.u = u0 * k;
@@ -83,7 +83,7 @@ export function rows(scene, layer, items, label) {
         let lx = x + 14 * u;
         if (i > 0) g.fillStyle(UI.sep, 1).fillRect(lx, y + i * rh * u, w - lx + x, Math.max(1, 0.6 * u));
         if (it.dot !== undefined) { g.fillStyle(TEAMS[it.dot].color, 1).fillCircle(lx + 6 * u, cy, 6 * u); lx += 20 * u; }
-        layer.add(text(scene, lx, cy, it.left, 16, it.bold ? UI.inkCss : '#3a3a3c', [0, 0.5]).setDepth(40));
+        layer.add(text(scene, lx, cy, it.left, 16, it.bold ? UI.inkCss : UI.bodyCss, [0, 0.5]).setDepth(40));
         if (it.right !== undefined) layer.add(text(scene, x + w - 14 * u, cy, String(it.right), 16, it.rightColor || UI.inkCss, [1, 0.5]).setDepth(40));
       });
     },

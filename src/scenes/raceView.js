@@ -3,7 +3,8 @@
 // qui se résorbe en ~1 s ; la voiture qui double se déporte et remonte à côté, celle doublée s'écarte.
 import { posAt } from '../core/track.js';
 import { PLAYER } from '../core/race.js';
-import { drawTrack, drawPitLane, pitOff, makeCarTextures, TEAMS, UI } from './art.js';
+import { drawPitLane, pitOff, TEAMS, UI } from './art.js';
+import { drawTrackReal, makeCarTexturesReal, drawPaddock, REAL } from './artReal.js'; // ancien visuel : drawTrack / makeCarTextures (art.js)
 import { fitTrack } from './layout.js';
 import { text } from './ui.js';
 
@@ -16,12 +17,12 @@ export class RaceView {
     this.scene = scene; this.track = track;
     this.fit = fitTrack(L.track, track.bounds, u);
     scene.inTrack = true; // tout ce qui suit est filmé par la caméra du circuit
-    makeCarTextures(scene, u * HI);
+    makeCarTexturesReal(scene, u * HI);
     // décor fixe dessiné UNE fois dans une texture (sinon des dizaines de milliers de formes à chaque image)
     const B = L.track, k = Math.min(1.6, 2048 / Math.max(B.w, B.h, 1)); // plus fin que l'écran (net quand la caméra zoome), mémoire GPU raisonnable
     const tg = scene.make.graphics({ x: 0, y: 0, add: false });
-    drawTrack(tg, B, this.fit, track, u);
-    drawPitLane(tg, this.fit, track, scene.cfg, u, posAt);
+    drawTrackReal(tg, B, this.fit, track, u);
+    drawPitLane(tg, this.fit, track, scene.cfg, u, posAt, { ...REAL, paddock: drawPaddock });
     // limites de secteur : ligne pointillée en travers de la piste et deux panneaux violets
     for (const f of [1 / 3, 2 / 3]) {
       const p = posAt(track, f), q = this.fit.map(p.x, p.y), W = this.fit.width / 2;
@@ -33,9 +34,15 @@ export class RaceView {
     this.bgTex.draw(tg, -B.x * k, -B.y * k).render();
     tg.destroy();
     this.fx = scene.add.graphics().setDepth(4);   // traînées, boucliers, halos
+    this.glow = scene.add.graphics().setDepth(5).setBlendMode(Phaser.BlendModes.ADD); // phares et feux arrière (lumière additive)
     this.tagG = scene.add.graphics().setDepth(7);
     scene.inTrack = false;
     this.lights = scene.add.graphics().setDepth(12); // feux : sur l'interface, pas sur le circuit
+    // lumière de fin de journée sur l'image du circuit : reflet chaud en haut, bords assombris
+    const vg = scene.add.graphics().setDepth(1);
+    vg.fillGradientStyle(0xff9a3c, 0xffb347, 0x140c24, 0x140c24, 0.16, 0.1, 0.05, 0.16).fillRect(B.x, B.y, B.w, B.h);
+    for (let k = 0; k < 14; k++) vg.lineStyle(3 * u, 0x000000, 0.2 * (1 - k / 14) ** 2).strokeRoundedRect(B.x + (k + 0.5) * 3 * u, B.y + (k + 0.5) * 3 * u, B.w - (2 * k + 1) * 3 * u, B.h - (2 * k + 1) * 3 * u, Math.max(2 * u, 16 * u - k * 3 * u));
+    this.vignette = vg;
     let per = 0;
     for (let i = 0; i < track.n; i++) { const a = track.pts[i], b = track.pts[(i + 1) % track.n]; per += Math.hypot(b[0] - a[0], b[1] - a[1]); }
     this.ppm = (per * this.fit.s) / scene.cfg.LAP; // px par mètre
@@ -105,7 +112,7 @@ export class RaceView {
     const r = this.race; if (!r) return;
     const u = this.scene.L.u, juice = this.scene.juice, dt = Math.max(0, r.t - this.lastT);
     this.lastT = r.t;
-    this.fx.clear(); this.tagG.clear();
+    this.fx.clear(); this.tagG.clear(); this.glow.clear();
     this.drawMarshals(time);
     for (const c of r.cars) { // retard d'affichage et file (côté) de chaque voiture
       const sp = this.sprites[c.id], jump = c.s - sp.prevS - c.v * dt;
@@ -149,6 +156,14 @@ export class RaceView {
       sp.car.setPosition(p.x, p.y).setRotation(p.angle + Math.PI / 2 + tilt + wob);
       sp.shadow.setPosition(p.x + 1.5 * u, p.y + 2 * u).setRotation(p.angle + Math.PI / 2 + tilt);
       if (!c.finished || c.v > 3) this.trail(c);
+      if (!c.out) { // faisceaux des phares (cône chaud devant) et feux arrière toujours allumés
+        const L = this.carLen, nx = -dy, ny = dx, fx0 = p.x + dx * L * 0.5, fy0 = p.y + dy * L * 0.5, far = L * 1.9, wd = L * 0.55;
+        this.glow.fillStyle(0xfff1c8, 0.07).fillTriangle(fx0 + nx * L * 0.14, fy0 + ny * L * 0.14, fx0 - nx * L * 0.14, fy0 - ny * L * 0.14, fx0 + dx * far - nx * wd, fy0 + dy * far - ny * wd);
+        this.glow.fillStyle(0xfff1c8, 0.07).fillTriangle(fx0 + nx * L * 0.14, fy0 + ny * L * 0.14, fx0 - nx * L * 0.14, fy0 - ny * L * 0.14, fx0 + dx * far + nx * wd, fy0 + dy * far + ny * wd);
+        const bx = p.x - dx * L * 0.5, by = p.y - dy * L * 0.5, k = 0.35 + 0.65 * (sp.brake || 0);
+        this.glow.fillStyle(0xff2a1a, 0.16 * k).fillCircle(bx, by, L * (0.28 + 0.12 * k));
+        this.glow.fillStyle(0xff3b20, 0.3 * k).fillCircle(bx, by, L * 0.14);
+      }
       const back = { x: p.x - dx * this.carLen * 0.55, y: p.y - dy * this.carLen * 0.55 };
       const ah = c.ahead, prof = r.profile;
       if (ah && !ah.pit && !c.pit && !c.finished && !ah.finished && ah.s - c.s < 16 && ah.s - c.s > 4 && (!prof || prof[Math.floor((mod(c.s, r.cfg.LAP) / r.cfg.LAP) * prof.length) % prof.length] >= 1)) {
@@ -170,7 +185,9 @@ export class RaceView {
         const L2 = this.carLen * 0.62;
         for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
           const wob = Math.sin(time / 60 + a * 2 + b) * 1.2 * u, x = p.x + dx * a * L2 * 0.5 - dy * b * L2 + wob, y = p.y + dy * a * L2 * 0.5 + dx * b * L2;
-          this.fx.fillStyle(0x1c1c1e, 1).fillCircle(x, y, 2.6 * u); this.fx.fillStyle(TEAMS[c.team].color, 1).fillCircle(x, y, 1.6 * u);
+          this.fx.fillStyle(0x000000, 0.3).fillCircle(x + 0.8 * u, y + 1 * u, 2.8 * u); // mécanicien : épaules à la couleur de l'écurie, casque blanc, pistolet de roue
+          this.fx.fillStyle(TEAMS[c.team].dark, 1).fillEllipse(x, y, 5.2 * u, 3.4 * u); this.fx.fillStyle(0xf2f2f2, 1).fillCircle(x, y, 1.5 * u);
+          this.fx.lineStyle(0.8 * u, 0xffd23f, 0.9).lineBetween(x, y, x - dy * b * 3 * u, y + dx * b * 3 * u);
         }
       }
       if (c.out && Math.random() < 0.3) juice.puff(p.x, p.y);
@@ -271,7 +288,7 @@ export class RaceView {
     g.clear();
     if (n < 0) return;
     const cx = box.x + box.w / 2, cy = box.y + 66 * u, r = 11 * u, w = 5 * (2 * r) + 6 * 6 * u;
-    g.fillStyle(UI.ink, 0.9).fillRoundedRect(cx - w / 2, cy - r - 8 * u, w, 2 * r + 16 * u, r + 8 * u);
+    g.fillStyle(UI.dark, 0.9).fillRoundedRect(cx - w / 2, cy - r - 8 * u, w, 2 * r + 16 * u, r + 8 * u);
     for (let i = 0; i < 5; i++) {
       const x = cx - w / 2 + 6 * u + r + i * (2 * r + 6 * u);
       g.fillStyle(go ? 0x34c759 : i < n ? 0xff3b30 : 0x3a3a3c, 1).fillCircle(x, cy, r);

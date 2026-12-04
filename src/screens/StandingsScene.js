@@ -23,7 +23,7 @@ export class StandingsScene extends MenuScene {
     else if (this.tab === 1) list = s.points.map((p, t) => ({ t, p })).sort((a, b) => b.p - a.p).map(({ t, p }, i) => ({ left: `${i + 1}. ${t === PLAYER ? 'Ton écurie' : TEAMS[t].name}`, right: `${p} pts`, dot: t, bold: t === PLAYER }));
     else if (this.tab === 3) {
       const have = loadMedals();
-      list = MEDALS.map((m) => ({ title: m.name, desc: m.desc, dot: have.includes(m.id) ? 0xf5c242 : 0xd1d1d6, right: have.includes(m.id) ? 'Obtenue' : '', rightColor: '#c9971a' }));
+      list = MEDALS.map((m) => ({ title: m.name, desc: m.desc, dot: have.includes(m.id) ? 0xf5c242 : 0x5a5e66, right: have.includes(m.id) ? 'Obtenue' : '', rightColor: '#c9971a' }));
     } else {
       list = s.history.map((h, i) => ({ left: `Course ${i + 1}`, right: `${h.places.map((p) => (p ? place(p) : 'X')).join(' · ')}  +${h.pts}` }));
       if (!list.length) list.push({ left: 'Aucune course cette saison', right: '' });

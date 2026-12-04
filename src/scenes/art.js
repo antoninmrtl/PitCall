@@ -1,9 +1,12 @@
 // Dessin (voir DA.md) : circuit vu d'avion sur pelouse tondue, voitures en texture générée.
 // Interface : habillage de retransmission de course (formes inclinées, coins coupés, bandeaux en biseau, titres en italique).
 export const FONT = '"Barlow Semi Condensed", system-ui, sans-serif';
+// Thème « paddock de nuit » : fond presque noir, cartes graphite, texte clair, accents jaunes (cf. DA.md).
+// L'ancien thème clair : bg 0xe6ebf2, card 0xffffff, ink 0x1d2230, soft 0x737b8c, sep 0xdde2ea.
 export const UI = {
-  bg: 0xe6ebf2, card: 0xffffff, ink: 0x1d2230, inkCss: '#1d2230', soft: 0x737b8c, softCss: '#737b8c',
-  sep: 0xdde2ea, yellow: 0xffd23f, track: 0x2a2f3c, red: 0xff3b30, redCss: '#ff3b30', green: 0x34c759, greenCss: '#1f9e45', blue: 0x007aff,
+  bg: 0x0e0f12, card: 0x1b1d22, ink: 0xf2f3f5, inkCss: '#f2f3f5', soft: 0x8e939c, softCss: '#8e939c', bodyCss: '#c9ccd2',
+  shadow: 0x000000, dark: 0x101114, muted: 0x2c2f36, accentCss: '#ffd23f',
+  sep: 0x2a2d33, yellow: 0xffd23f, track: 0x15161a, red: 0xff3b30, redCss: '#ff3b30', green: 0x34c759, greenCss: '#1f9e45', blue: 0x007aff,
 };
 // Écuries : 0 = toi (orange), 1 = Azur, 2 = Prune
 export const TEAMS = [
@@ -210,8 +213,8 @@ export function pitOff(m, cfg) {
   const T = 16, k = Math.max(0, Math.min(1, (m + cfg.PIT_IN) / T, (cfg.PIT_OUT - m) / T));
   return 0.45 + (PIT_OFFSET - 0.45) * smoothstep(k);
 }
-export function drawPitLane(g, fit, track, cfg, u, posAt) {
-  const W = fit.width, LAP = cfg.LAP;
+export function drawPitLane(g, fit, track, cfg, u, posAt, skin = null) {
+  const W = fit.width, LAP = cfg.LAP, LANE = skin?.lane ?? ASPHALT;
   const at = (m, off) => {
     const p = posAt(track, (((m % LAP) + LAP) % LAP) / LAP), q = fit.map(p.x, p.y);
     return { x: q.x + p.nx * off * W, y: q.y + p.ny * off * W };
@@ -231,16 +234,18 @@ export function drawPitLane(g, fit, track, cfg, u, posAt) {
   };
   // voie : liseré blanc puis asphalte un peu plus clair que la piste
   // liseré blanc seulement là où la voie est séparée de la piste ; à l'entrée et à la sortie elle se fond dans la piste
-  for (const m of ms) { const o = pitOff(m, cfg); if (o < 0.5 + PIT_HALF + 0.08) continue; const p = at(m, o); g.fillStyle(0xffffff, 1).fillCircle(p.x, p.y, W * PIT_HALF + 1.6 * u); }
-  for (const m of ms) { const p = at(m, pitOff(m, cfg)); g.fillStyle(ASPHALT, 1).fillCircle(p.x, p.y, W * PIT_HALF); }
+  for (const m of ms) { const o = pitOff(m, cfg); if (o < 0.5 + PIT_HALF + 0.08) continue; const p = at(m, o); g.fillStyle(skin ? 0xffd23f : 0xffffff, skin ? 0.9 : 1).fillCircle(p.x, p.y, W * PIT_HALF + 1.6 * u); }
+  for (const m of ms) { const p = at(m, pitOff(m, cfg)); g.fillStyle(LANE, 1).fillCircle(p.x, p.y, W * PIT_HALF); }
   // muret entre la piste et la voie (béton clair), là où la voie est bien séparée
   const w0 = from + 14, w1 = to - 14, wo = (0.5 + PIT_OFFSET - PIT_HALF) / 2;
-  band(w0, w1, wo - 0.06, wo + 0.06, 0xe5e5ea, 1, [1 * u, 0x8e8e93]);
+  band(w0, w1, wo - 0.06, wo + 0.06, skin ? 0x8a8f98 : 0xe5e5ea, 1, [1 * u, skin ? 0x2a2c30 : 0x8e8e93]);
+  if (skin) for (let m = w0; m < w1; m += 6) band(m, m + 3, wo - 0.06, wo + 0.06, 0xc72a24, 1); // muret peint rouge et gris
   // bâtiment des garages, côté extérieur de la voie
   const gb = cfg.BOX_GAP, b0 = -gb * 1.75, b1 = gb * 1.75, o0 = PIT_OFFSET + PIT_HALF + 0.08, o1 = o0 + 0.62;
   band(b0 + 1, b1 + 1, o0 + 0.08, o1 + 0.08, 0x000000, 0.12);           // ombre
-  band(b0, b1, o0, o1, 0xd1d1d6, 1, [1 * u, 0x8e8e93]);                 // toit
-  band(b0, b1, o0 + 0.42, o1, 0xc7c7cc, 1);                             // arête du toit
+  band(b0, b1, o0, o1, skin?.roof ?? 0xd1d1d6, 1, [1 * u, skin ? 0x24262a : 0x8e8e93]); // toit
+  band(b0, b1, o0 + 0.42, o1, skin?.roofEdge ?? 0xc7c7cc, 1);         // arête du toit
+  if (skin) { for (let m = b0 + 4; m < b1 - 2; m += 7) band(m, m + 3, o0 + 0.48, o0 + 0.56, 0x2a2c31, 1); skin.paddock?.(g, band, gb, o1 + 0.18, u); }
   TEAMS.forEach((t, i) => {
     const m = (i - 1) * gb, half = gb * 0.36;
     band(m - half, m + half, o0, o0 + 0.2, t.color, 1);                // porte de garage aux couleurs de l'écurie
@@ -249,7 +254,9 @@ export function drawPitLane(g, fit, track, cfg, u, posAt) {
     const a = at(m - half, PIT_OFFSET - PIT_HALF * 0.8), b = at(m + half, PIT_OFFSET - PIT_HALF * 0.8);
     const c = at(m + half, PIT_OFFSET + PIT_HALF * 0.8), d = at(m - half, PIT_OFFSET + PIT_HALF * 0.8);
     g.lineStyle(1.4 * u, t.color, 0.95).strokePoints([a, b, c, d], true, true);
+    if (skin) { const e = at(m, PIT_OFFSET), f = at(m - half * 0.6, PIT_OFFSET); g.lineStyle(1 * u, 0xffd23f, 0.9).lineBetween(e.x, e.y, f.x, f.y); } // repère d'arrêt jaune
   });
   // lignes d'entrée et de sortie (pointillés blancs le long de la piste)
-  for (const [m0, m1] of [[from, from + 14], [to - 14, to]]) for (let m = m0; m < m1; m += 4) line(m, m + 2, 0.5, 1.2 * u, 0xffffff, 0.9);
+  for (const [m0, m1] of [[from, from + 14], [to - 14, to]]) for (let m = m0; m < m1; m += 4) line(m, m + 2, 0.5, 1.2 * u, skin ? 0xffd23f : 0xffffff, 0.9);
+  if (skin) for (let m = from + 16; m < to - 16; m += 5) line(m, m + 2.5, PIT_OFFSET - PIT_HALF * 0.95, 1 * u, 0xffd23f, 0.8); // pointillés jaunes
 }

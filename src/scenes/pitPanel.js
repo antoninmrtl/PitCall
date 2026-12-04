@@ -80,18 +80,18 @@ export class PitPanel {
     this.stateT.setText(this.compact ? `Gomme ${Math.round(c.tread * 100)} %` : `${TIRES[c.tire].name} · gomme ${Math.round(c.tread * 100)} % · moteur ${Math.round(c.heat * 100)} %`);
     for (const t of this.tiles) {
       const on = t.key === (c.pit?.compound || this.sel);
-      slant(g.fillStyle(on ? PIT : 0xf2f2f7, on ? 0.12 : 1), t.x, t.y, t.w, t.h, 8 * u);
+      slant(g.fillStyle(on ? PIT : UI.muted, on ? 0.12 : 1), t.x, t.y, t.w, t.h, 8 * u);
       if (on) slantStroke(g.lineStyle(2 * u, PIT, 1), t.x, t.y, t.w, t.h, 8 * u);
       tireChip(g, t.x + t.w / 2, t.y + t.h * (this.compact ? 0.32 : 0.26), Math.min(11 * u, t.h * 0.18), t.key);
     }
     const B = this.btn, rad = 12 * u;
     let label, fill = PIT, prog = -1;
-    if (!running(c)) { label = c.out ? 'Voiture arrêtée' : 'Course finie'; fill = 0xc7c7cc; }
+    if (!running(c)) { label = c.out ? 'Voiture arrêtée' : 'Course finie'; fill = 0x5a5e66; }
     else if (c.pit) {
       if (c.pit.phase === 'stop') { prog = 1 - (c.pit.until - r.t) / cfg.STOP_TIME; label = `${this.compact ? 'Pneus' : 'Changement des pneus'} ${fr(Math.max(0, c.pit.until - r.t))} s`; }
       else label = c.pit.phase === 'in' ? 'Voie des stands' : this.compact ? 'Sortie !' : 'Sortie des stands !';
     } else if (c.pitReq) { label = `Annuler · ${this.compact ? '' : 'entrée dans '}${Math.round(toPitEntry(r, c))} m`; fill = UI.red; }
-    else if (!pitPossible(r, c)) { label = 'Trop tard : dernier tour'; fill = 0xc7c7cc; }
+    else if (!pitPossible(r, c)) { label = 'Trop tard : dernier tour'; fill = 0x5a5e66; }
     else { // temps perdu estimé : voie des stands plus lente + arrêt
       const d = cfg.PIT_IN + cfg.PIT_OUT, lost = d / (c.base * cfg.PIT_SPEED) - d / c.base + cfg.STOP_TIME + 0.6;
       label = this.compact ? `Stand : ${TIRES[this.sel].name}` : `Stand : ${TIRES[this.sel].name} · env. ${fr(lost)} s perdues`;

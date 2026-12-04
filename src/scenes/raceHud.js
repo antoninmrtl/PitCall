@@ -143,7 +143,7 @@ export class RaceHud {
       if (prev && Math.hypot(prev.x - x, prev.y - y) < 30 * u) { x += -Math.sin(a) * 30 * u; y += Math.cos(a) * 30 * u; } // A et B côte à côte, pas l'une sur l'autre
       prev = { x, y };
       const pt = (ang, rr) => ({ x: x + Math.cos(a + ang) * rr, y: y + Math.sin(a + ang) * rr });
-      g.fillStyle(UI.ink, 0.85).fillCircle(x, y, R);
+      g.fillStyle(UI.dark, 0.85).fillCircle(x, y, R);
       const p1 = pt(0, R + 7 * u), p2 = pt(0.5, R), p3 = pt(-0.5, R);
       g.fillStyle(TEAMS[PLAYER].color, 1).fillTriangle(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
       t.setPosition(x, y).setVisible(true);
@@ -192,7 +192,7 @@ export class RaceHud {
     const E = this.E, e = r.energy[PLAYER], max = r.energyMax[PLAYER];
     const shake = time < this.shakeUntil ? Math.sin(time / 18) * 4 * u : 0;
     const bx = E.x + 12 * u + shake, by = E.y + 30 * u, bw = E.w - 24 * u, bh = 11 * u;
-    g.fillStyle(0xe5e5ea, 1).fillRoundedRect(bx, by, bw, bh, bh / 2);
+    g.fillStyle(UI.muted, 1).fillRoundedRect(bx, by, bw, bh, bh / 2);
     g.fillStyle(e < cfg.DEFEND_COST ? 0xff9500 : UI.green, 1).fillRoundedRect(bx, by, Math.max(bh, (bw * e) / max), bh, bh / 2);
     for (let k = cfg.DEFEND_COST; k < max; k += cfg.DEFEND_COST) g.fillStyle(0xffffff, 1).fillRect(bx + (bw * k) / max - u, by, 2 * u, bh);
     this.eVal.setText(String(Math.floor(e)));
@@ -209,8 +209,8 @@ export class RaceHud {
       this.gauges(g, C, c, time);
       // secteurs du tour en cours
       if (C.secW > 30 * u && !c.out) {
-        const sw = (C.secW - 8 * u) / 3, SEC = { purple: 0x8c4fe0, green: 0x22b35e, yellow: 0xffcc00, gray: 0xc7c7cc };
-        for (let i = 0; i < 3; i++) slant(g.fillStyle(SEC[c.secCol?.[i]] ?? 0xe5e5ea, 1), C.secX + i * (sw + 4 * u), C.secY, sw, 8 * u, 3 * u);
+        const sw = (C.secW - 8 * u) / 3, SEC = { purple: 0x8c4fe0, green: 0x22b35e, yellow: 0xffcc00, gray: 0x5a5e66 };
+        for (let i = 0; i < 3; i++) slant(g.fillStyle(SEC[c.secCol?.[i]] ?? UI.muted, 1), C.secX + i * (sw + 4 * u), C.secY, sw, 8 * u, 3 * u);
       }
       for (const b of C.btns) {
         const until = b.kind === 'attack' ? c.attackUntil : b.kind === 'defend' ? c.defendUntil : b.kind === 'eco' ? c.ecoUntil : 0;
@@ -220,11 +220,11 @@ export class RaceHud {
         const ok = b.kind === 'pit' ? live && !c.pit : live && !c.pit && r.t >= c.readyAt && e >= b.cost && (!r.sc || b.kind === 'eco');
         const rad = 11 * u, pressed = time - (b.pressedAt || -1e9) < 120;
         const sk = Math.min(9 * u, b.h * 0.22), lit = ok || active, dy = pressed ? 2.5 * u : 0;
-        if (lit) slant(g.fillStyle(UI.ink, 0.3), b.x, b.y + 3 * u, b.w, b.h, sk); // lèvre sombre
+        if (lit) slant(g.fillStyle(UI.shadow, 0.5), b.x, b.y + 3 * u, b.w, b.h, sk); // lèvre sombre
         if (active && b.kind !== 'pit') {
           slant(g.fillStyle(b.color, 0.35), b.x, b.y + dy, b.w, b.h, sk);
           slant(g.fillStyle(b.color, 1), b.x, b.y + dy, Math.max(3 * sk, (b.w * (until - r.t)) / dur), b.h, sk);
-        } else slant(g.fillStyle(lit ? b.color : 0xd5dbe4, 1), b.x, b.y + dy, b.w, b.h, sk);
+        } else slant(g.fillStyle(lit ? b.color : UI.muted, 1), b.x, b.y + dy, b.w, b.h, sk);
         if (lit) slant(g.fillStyle(0xffffff, 0.15), b.x + sk * 0.5, b.y + dy, b.w * 0.6, b.h * 0.4, sk * 0.4);
         if (ok && h.suggest === b.kind) {
           const k = 0.5 + 0.5 * Math.sin(time / 110);
@@ -242,13 +242,13 @@ export class RaceHud {
     const u = this.scene.L.u, cfg = this.scene.cfg, y = C.gaugeY, x = C.x + C.pad, half = (C.w - 2 * C.pad - 8 * u) / 2;
     tireChip(g, x + 6 * u, y, 6 * u, c.tire);
     const tw = half - 16 * u, tx = x + 16 * u;
-    g.fillStyle(0xe5e5ea, 1).fillRoundedRect(tx, y - 3 * u, tw, 6 * u, 3 * u);
+    g.fillStyle(UI.muted, 1).fillRoundedRect(tx, y - 3 * u, tw, 6 * u, 3 * u);
     g.fillStyle(c.tread < cfg.WORN ? 0xff3b30 : c.tread < 0.5 ? 0xff9500 : 0x8e8e93, 1).fillRoundedRect(tx, y - 3 * u, Math.max(6 * u, tw * c.tread), 6 * u, 3 * u);
     // moteur : petit thermomètre
     const hx = x + half + 8 * u, warn = c.heat >= cfg.HEAT_WARN, blink = warn && Math.sin(time / 90) > 0;
     g.fillStyle(warn ? (blink ? 0xff3b30 : 0xffb3ad) : 0x8e8e93, 1).fillCircle(hx + 4 * u, y + 1 * u, 4 * u).fillRoundedRect(hx + 2 * u, y - 6 * u, 4 * u, 8 * u, 2 * u);
     const hw = half - 14 * u, hx2 = hx + 12 * u;
-    g.fillStyle(0xe5e5ea, 1).fillRoundedRect(hx2, y - 3 * u, hw, 6 * u, 3 * u);
+    g.fillStyle(UI.muted, 1).fillRoundedRect(hx2, y - 3 * u, hw, 6 * u, 3 * u);
     g.fillStyle(c.heat >= cfg.HEAT_WARN ? 0xff3b30 : c.heat > 0.45 ? 0xff9500 : 0x34c759, 1).fillRoundedRect(hx2, y - 3 * u, Math.max(6 * u, hw * c.heat), 6 * u, 3 * u);
     g.fillStyle(0x1c1c1e, 0.5).fillRect(hx2 + hw * cfg.HEAT_WARN - 0.5 * u, y - 5 * u, 1.2 * u, 10 * u);
   }
