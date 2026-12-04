@@ -62,7 +62,7 @@ export class CamDirector {
       }
       mode = this.shot;
     }
-    if (this.focusId != null) { follow(r.cars[this.focusId]); tz = 2.6; } // stand : on filme la voiture
+    if (this.focusId != null) { follow(r.cars[this.focusId]); tz = 3.8; } // stand : caméra collée à la voiture et à l'équipe
     else if (mode === 'tv') { const p = this.tvPoint(view, r, anyCar); tx = p.x; ty = p.y; tz = 2.6; }
     else if (mode === 'fight') { const p = this.tvPoint(view, r, true); tx = p.x; ty = p.y; tz = 2.5; }
     else if (mode === 'A' || mode === 'B') { follow(mine[mode === 'A' ? 0 : 1]); tz = 2.8; }
@@ -89,7 +89,7 @@ export class CamDirector {
     this.punch *= Math.exp(-dt * 8);
     const z = this.zoom * (1 + this.punch);
     let cx = this.cx, cy = this.cy;
-    if (Math.abs(this.rot) < 0.01) { // sans rotation : on reste dans la pelouse
+    if (Math.abs(this.rot) < 0.01 && this.focusId == null) { // sans rotation : on reste dans la pelouse (sauf au stand : voiture au centre)
       const hw = box.w / (2 * z), hh = box.h / (2 * z);
       cx = Math.max(box.x + hw, Math.min(box.x + box.w - hw, cx)); cy = Math.max(box.y + hh, Math.min(box.y + box.h - hh, cy));
     }

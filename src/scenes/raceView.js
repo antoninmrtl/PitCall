@@ -4,13 +4,13 @@
 import { posAt } from '../core/track.js';
 import { PLAYER } from '../core/race.js';
 import { pitOff, TEAMS, UI } from './art.js';
-import { makeCarTexturesReal } from './artReal.js'; // ancien visuel : drawTrack / drawPitLane / makeCarTextures (art.js)
+import { makeCarTexturesGT, carTexHeight } from './cars.js'; // anciens visuels : makeCarTextures (art.js), makeCarTexturesReal (artReal.js)
 import { geometry, bake, drawWorld } from './world/index.js';
 import { fitTrack } from './layout.js';
 import { text } from './ui.js';
 
 const mod = (a, n) => ((a % n) + n) % n;
-const HI = 3; // textures dessinées 3 fois plus fines : nettes quand la caméra zoome
+const HI = 5; // textures dessinées 5 fois plus fines : nettes même caméra collée à la voiture (stand)
 
 export class RaceView {
   constructor(scene, track) {
@@ -18,7 +18,7 @@ export class RaceView {
     this.scene = scene; this.track = track;
     this.fit = fitTrack(L.track, track.bounds, u);
     scene.inTrack = true; // tout ce qui suit est filmé par la caméra du circuit
-    makeCarTexturesReal(scene, u * HI);
+    makeCarTexturesGT(scene, u * HI);
     // décor fixe (des dizaines de milliers de formes) cuit UNE fois en tuiles haute résolution : net quand la caméra zoome
     const B = L.track, G = geometry(B, this.fit, track, scene.cfg, u);
     this.bg = bake(scene, B, (tg) => {
@@ -31,7 +31,10 @@ export class RaceView {
       }
     }, G.labels);
     this.fx = scene.add.graphics().setDepth(4);   // traînées, boucliers, halos
-    this.glow = scene.add.graphics().setDepth(5).setBlendMode(Phaser.BlendModes.ADD); // phares et feux arrière (lumière additive)
+    // la nuit tombe pendant la course : voile bleu nuit au-dessus des voitures, lumières (additives) par-dessus le voile
+    this.night = scene.add.rectangle(B.x - B.w, B.y - B.h, B.w * 3, B.h * 3, 0x0a1130, 1).setOrigin(0).setDepth(6.5).setAlpha(0);
+    this.nightK = 0;
+    this.glow = scene.add.graphics().setDepth(7).setBlendMode(Phaser.BlendModes.ADD); // phares et feux arrière (lumière additive)
     this.tagG = scene.add.graphics().setDepth(7);
     scene.inTrack = false;
     this.lights = scene.add.graphics().setDepth(12); // feux : sur l'interface, pas sur le circuit
@@ -43,7 +46,7 @@ export class RaceView {
     let per = 0;
     for (let i = 0; i < track.n; i++) { const a = track.pts[i], b = track.pts[(i + 1) % track.n]; per += Math.hypot(b[0] - a[0], b[1] - a[1]); }
     this.ppm = (per * this.fit.s) / scene.cfg.LAP; // px par mètre
-    this.carLen = Math.max(11 * u, Math.min(25 * u, this.ppm * scene.cfg.MIN_GAP * 0.9));
+    this.carLen = Math.max(11 * u, Math.min(27 * u, this.ppm * scene.cfg.MIN_GAP * 0.95));
     this.line = racingLine(track);
     this.sprites = [];
     // postes de commissaires (un par secteur), à l'extérieur de la piste
@@ -69,17 +72,18 @@ export class RaceView {
     const s = this.scene, u = s.L.u;
     for (const sp of this.sprites) { sp.car.destroy(); sp.shadow.destroy(); sp.tag?.destroy(); }
     this.race = r; this.lastT = r.t;
-    const scale = this.carLen / (22 * u * HI);
+    const scale = this.carLen / carTexHeight(u * HI);
     s.inTrack = true;
     this.sprites = r.cars.map((c) => {
-      const shadow = s.add.image(0, 0, `car${c.team}`).setTint(0x000000).setTintMode(Phaser.TintModes.FILL).setAlpha(0.22).setScale(scale * 1.05).setDepth(5);
-      const car = s.add.image(0, 0, `car${c.team}`).setScale(scale).setDepth(6);
+      const key = s.textures.exists(`car${c.team}_${c.slot}`) ? `car${c.team}_${c.slot}` : `car${c.team}`;
+      const shadow = s.add.image(0, 0, key).setTint(0x000000).setTintMode(Phaser.TintModes.FILL).setAlpha(0.22).setScale(scale * 1.05).setDepth(5);
+      const car = s.add.image(0, 0, key).setScale(scale).setDepth(6);
       const rival = c.id === s.rivalId;
       const tag = c.team === PLAYER || rival ? text(s, 0, 0, rival ? 'Rival' : c.slot ? 'B' : 'A', rival ? 10 : 12, '#ffffff', [0.5, 0.5]).setResolution(HI).setDepth(8) : null;
       if (tag) tag.rival = rival;
       // trajectoire propre à chaque pilote : plus ou moins à la corde, et un léger écart qui varie
       const line = { k: 0.55 + Math.random() * 0.75, ph: Math.random() * 6.3, sp: 0.1 + Math.random() * 0.12, amp: 0.012 + Math.random() * 0.02 };
-      return { car, shadow, tag, x: 0, y: 0, angle: 0, lag: 0, prevS: c.s, vl: 0, dodgeUntil: 0, line };
+      return { car, shadow, tag, x: 0, y: 0, angle: 0, lag: 0, prevS: c.s, vl: 0, dodgeUntil: 0, line, pb: c.pit ? 1 : 0 }; // déjà au stand (écran reconstruit) : dans la voie
     });
     s.inTrack = false;
     this.update(0);
@@ -103,6 +107,27 @@ export class RaceView {
     const a = at(m), b = at(m + 2);
     return { x: a.x, y: a.y, angle: Math.atan2(b.y - a.y, b.x - a.x) };
   }
+  /** Phares (2 faisceaux en couches + point brillant) et feux arrière (rampe, halo, reflet rouge au sol la nuit, plus fort au freinage). */
+  carLights(c, sp, p, dx, dy) {
+    const g = this.glow, L = this.carLen, nt = this.nightK, nx = -dy, ny = dx, lamp = 0.35 + 0.65 * nt;
+    for (const sd of [-1, 1]) {
+      const hx = p.x + dx * L * 0.47 + nx * L * 0.25 * sd, hy = p.y + dy * L * 0.47 + ny * L * 0.25 * sd;
+      for (const [far, wd, a] of [[L * (1.7 + 1.8 * nt), L * 0.62, 0.04], [L * (1.1 + 1.1 * nt), L * 0.34, 0.06]]) {
+        const cx = hx + dx * far + nx * L * 0.12 * sd, cy = hy + dy * far + ny * L * 0.12 * sd;
+        g.fillStyle(0xfff1c8, a * lamp).fillTriangle(hx, hy, cx - nx * wd, cy - ny * wd, cx + nx * wd, cy + ny * wd);
+      }
+      g.fillStyle(0xfff6e0, 0.14 * lamp).fillCircle(hx, hy, L * 0.2);
+      g.fillStyle(0xffffff, 0.6 * lamp).fillCircle(hx, hy, L * 0.07);
+    }
+    const tk = Math.min(1, 0.22 + 0.4 * nt + 0.8 * (c.finished ? 0 : sp.brake || 0)), bx = p.x - dx * L * 0.47, by = p.y - dy * L * 0.47;
+    if (nt > 0.15) { const len = L * (0.7 + 0.6 * tk), wd = L * 0.4; g.fillStyle(0xff2a1a, 0.07 * tk * nt).fillTriangle(bx + nx * L * 0.3, by + ny * L * 0.3, bx - nx * L * 0.3, by - ny * L * 0.3, bx - dx * len, by - dy * len); g.fillStyle(0xff2a1a, 0.05 * tk * nt).fillEllipse(bx - dx * len * 0.4, by - dy * len * 0.4, wd * 2, wd * 2); }
+    g.fillStyle(0xff2a1a, 0.14 * tk).fillCircle(bx, by, L * (0.28 + 0.16 * tk));
+    for (const sd of [-1, 1]) {
+      const tx = bx + nx * L * 0.27 * sd, ty = by + ny * L * 0.27 * sd;
+      g.fillStyle(0xff2a1a, 0.22 * tk).fillCircle(tx, ty, L * 0.13);
+      g.fillStyle(0xff5a3c, 0.7 * tk).fillCircle(tx, ty, L * 0.05);
+    }
+  }
   lineAt(f) { const n = this.line.length, x = f * n, i = Math.floor(x) % n, k = x - Math.floor(x); return this.line[i] * (1 - k) + this.line[(i + 1) % n] * k; }
 
   update(time) {
@@ -110,6 +135,11 @@ export class RaceView {
     const u = this.scene.L.u, juice = this.scene.juice, dt = Math.max(0, r.t - this.lastT);
     this.lastT = r.t;
     this.fx.clear(); this.tagG.clear(); this.glow.clear();
+    { // avancement de la course → coucher de soleil puis nuit (2e moitié)
+      let lead = 0; for (const c of r.cars) lead = Math.max(lead, c.s);
+      const x = Math.min(1, Math.max(0, (lead / (r.cfg.LAP * r.cfg.LAPS) - 0.3) / 0.5));
+      this.nightK = x * x * (3 - 2 * x); this.night.setAlpha(0.58 * this.nightK);
+    }
     this.drawMarshals(time);
     for (const c of r.cars) { // retard d'affichage et file (côté) de chaque voiture
       const sp = this.sprites[c.id], jump = c.s - sp.prevS - c.v * dt;
@@ -153,14 +183,7 @@ export class RaceView {
       sp.car.setPosition(p.x, p.y).setRotation(p.angle + Math.PI / 2 + tilt + wob);
       sp.shadow.setPosition(p.x + 1.5 * u, p.y + 2 * u).setRotation(p.angle + Math.PI / 2 + tilt);
       if (!c.finished || c.v > 3) this.trail(c);
-      if (!c.out) { // faisceaux des phares (cône chaud devant) et feux arrière toujours allumés
-        const L = this.carLen, nx = -dy, ny = dx, fx0 = p.x + dx * L * 0.5, fy0 = p.y + dy * L * 0.5, far = L * 1.9, wd = L * 0.55;
-        this.glow.fillStyle(0xfff1c8, 0.07).fillTriangle(fx0 + nx * L * 0.14, fy0 + ny * L * 0.14, fx0 - nx * L * 0.14, fy0 - ny * L * 0.14, fx0 + dx * far - nx * wd, fy0 + dy * far - ny * wd);
-        this.glow.fillStyle(0xfff1c8, 0.07).fillTriangle(fx0 + nx * L * 0.14, fy0 + ny * L * 0.14, fx0 - nx * L * 0.14, fy0 - ny * L * 0.14, fx0 + dx * far + nx * wd, fy0 + dy * far + ny * wd);
-        const bx = p.x - dx * L * 0.5, by = p.y - dy * L * 0.5, k = 0.35 + 0.65 * (sp.brake || 0);
-        this.glow.fillStyle(0xff2a1a, 0.16 * k).fillCircle(bx, by, L * (0.28 + 0.12 * k));
-        this.glow.fillStyle(0xff3b20, 0.3 * k).fillCircle(bx, by, L * 0.14);
-      }
+      if (!c.out) this.carLights(c, sp, p, dx, dy);
       const back = { x: p.x - dx * this.carLen * 0.55, y: p.y - dy * this.carLen * 0.55 };
       const ah = c.ahead, prof = r.profile;
       if (ah && !ah.pit && !c.pit && !c.finished && !ah.finished && ah.s - c.s < 16 && ah.s - c.s > 4 && (!prof || prof[Math.floor((mod(c.s, r.cfg.LAP) / r.cfg.LAP) * prof.length) % prof.length] >= 1)) {
@@ -178,26 +201,13 @@ export class RaceView {
         const a = p.angle + Math.PI, rad = this.carLen * 0.85;
         this.fx.lineStyle(1.5 * u, 0x5ac8fa, 0.55).beginPath().arc(p.x, p.y, rad, a - 0.7, a + 0.7).strokePath();
       }
-      if (c.pit?.phase === 'stop') { // l'équipe du stand autour de la voiture
-        const L2 = this.carLen * 0.62;
-        for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-          const wob = Math.sin(time / 60 + a * 2 + b) * 1.2 * u, x = p.x + dx * a * L2 * 0.5 - dy * b * L2 + wob, y = p.y + dy * a * L2 * 0.5 + dx * b * L2;
-          this.fx.fillStyle(0x000000, 0.3).fillCircle(x + 0.8 * u, y + 1 * u, 2.8 * u); // mécanicien : épaules à la couleur de l'écurie, casque blanc, pistolet de roue
-          this.fx.fillStyle(TEAMS[c.team].dark, 1).fillEllipse(x, y, 5.2 * u, 3.4 * u); this.fx.fillStyle(0xf2f2f2, 1).fillCircle(x, y, 1.5 * u);
-          this.fx.lineStyle(0.8 * u, 0xffd23f, 0.9).lineBetween(x, y, x - dy * b * 3 * u, y + dx * b * 3 * u);
-        }
-      }
+      if (c.pit?.phase === 'stop') this.drawCrew(c, p, dx, dy, time);
       if (c.out && Math.random() < 0.3) juice.puff(p.x, p.y);
       if (c.puncture && !c.pit && Math.random() < 0.35) juice.puff(back.x, back.y); // pneu crevé : fumée et étincelles
       // gros freinage : petite fumée de pneus
       const dv = dt > 0 ? (c.v - (sp.vPrev ?? c.v)) / dt : 0; sp.vPrev = c.v;
       sp.brake = (sp.brake || 0) + ((dv < -4 && !c.out ? 1 : 0) - (sp.brake || 0)) * Math.min(1, dt * 12);
-      if (sp.brake > 0.1 && !c.finished) { // feux stop
-        const bx = p.x - dx * this.carLen * 0.47, by = p.y - dy * this.carLen * 0.47, w = this.carLen * 0.13;
-        this.fx.fillStyle(0xff2a1a, 0.22 * sp.brake).fillCircle(bx, by, this.carLen * 0.2);
-        for (const sd of [-1, 1]) this.fx.fillStyle(0xff3b20, sp.brake).fillCircle(bx - dy * w * sd, by + dx * w * sd, this.carLen * 0.055);
-      }
-      if (dv < -17 && !c.pit && Math.random() < 0.4) juice.puff(back.x, back.y);
+      if (dv < -17 && !c.pit && Math.random() < 0.22) for (const sd of [-1, 1]) juice.puff(back.x - dy * this.carLen * 0.2 * sd, back.y + dx * this.carLen * 0.2 * sd, -dx, -dy); // fumée des deux pneus arrière
       if (c.team === PLAYER && !c.out && !c.finished && !c.pit && (c.temp < 0.42 || c.temp > 0.88)) { // pneus hors fenêtre : arc fin
         const hot = c.temp > 0.88, a0 = p.angle + Math.PI * 0.6;
         this.fx.lineStyle(2 * u, hot ? 0xff3b30 : 0x2e6bff, 0.75).beginPath().arc(p.x, p.y, this.carLen * 0.62, a0, a0 + Math.PI * 0.8).strokePath();
@@ -216,6 +226,41 @@ export class RaceView {
         sp.tag.setPosition(tx, ty).setScale(k);
       }
     }
+  }
+
+  /** Équipe au stand : 4 mécaniciens aux roues (pistolet, tuyau d'air vers le garage, pneu neuf posé à côté),
+   *  cric avant et arrière, homme à la sucette devant. Côté garage = +normale (la voie des stands est à droite). */
+  drawCrew(c, p, dx, dy, time) {
+    const g = this.fx, L = this.carLen, u = this.scene.L.u, nx = -dy, ny = dx, team = TEAMS[c.team], k = L / 46;
+    const pt = (f, s) => ({ x: p.x + dx * f * L + nx * s * L, y: p.y + dy * f * L + ny * s * L });
+    const person = (q, ang, gun) => { // vu de dessus : ombre, épaules (combinaison), casque
+      g.fillStyle(0x000000, 0.35).fillEllipse(q.x + 1.2 * k * 4, q.y + 1 * k * 4, 7 * k, 5 * k);
+      g.fillStyle(team.dark, 1).fillEllipse(q.x, q.y, 6.4 * k, 4.4 * k);
+      g.fillStyle(team.color, 1).fillEllipse(q.x, q.y, 4.6 * k, 3 * k);
+      g.fillStyle(0xf2f2f2, 1).fillCircle(q.x, q.y, 1.6 * k);
+      g.fillStyle(0x1c1c1e, 1).fillCircle(q.x + Math.cos(ang) * 0.7 * k, q.y + Math.sin(ang) * 0.7 * k, 0.8 * k); // visière
+      if (gun) { g.lineStyle(1.1 * k, 0xffd23f, 1).lineBetween(q.x, q.y, gun.x, gun.y); g.fillStyle(0x1c1c1e, 1).fillCircle(gun.x, gun.y, 1 * k); }
+    };
+    const busy = Math.sin(time / 70) * 0.6 * k;
+    for (const [f, s] of [[0.3, 1], [0.3, -1], [-0.25, 1], [-0.25, -1]]) {
+      const wheel = pt(f, s * 0.22), man = pt(f, s * 0.42), tyre = pt(f + 0.18, s * 0.5), hoseTo = pt(f - 0.1, 1.6);
+      // pneu neuf posé à côté (liseré de la couleur du mélange)
+      g.fillStyle(0x0d0e10, 1).fillCircle(tyre.x, tyre.y, 3.2 * k);
+      g.lineStyle(1 * k, (c.pit.compound === 'soft' ? 0xff3b30 : c.pit.compound === 'hard' ? 0xf2f2f2 : 0xffcc00), 1).strokeCircle(tyre.x, tyre.y, 2.1 * k);
+      // tuyau d'air (courbe vers le garage)
+      g.lineStyle(0.9 * k, s > 0 ? 0xff3b30 : 0xffd23f, 0.9).beginPath().moveTo(man.x, man.y);
+      for (let t = 0.2; t <= 1.001; t += 0.2) { const mx = man.x + (hoseTo.x - man.x) * t + nx * Math.sin(t * Math.PI) * 4 * k * -s, my = man.y + (hoseTo.y - man.y) * t + ny * Math.sin(t * Math.PI) * 4 * k * -s; g.lineTo(mx, my); }
+      g.strokePath();
+      person({ x: man.x + dx * busy, y: man.y + dy * busy }, Math.atan2(wheel.y - man.y, wheel.x - man.x), wheel);
+    }
+    // cric avant et arrière (barre jaune), hommes au cric
+    for (const f of [0.66, -0.64]) { const a = pt(f, -0.12), b = pt(f, 0.12), m = pt(f + Math.sign(f) * 0.1, 0); g.lineStyle(1.6 * k, 0xffd23f, 1).lineBetween(a.x, a.y, b.x, b.y); person(m, Math.atan2(p.y - m.y, p.x - m.x), null); }
+    // homme à la sucette : panneau rond rouge au bout d'une perche, devant la voiture
+    const lp = pt(0.95, -0.35), sign = pt(0.78, 0.02);
+    g.lineStyle(0.8 * k, 0xd9d9d9, 1).lineBetween(lp.x, lp.y, sign.x, sign.y);
+    g.fillStyle(0xff3b30, 1).fillCircle(sign.x, sign.y, 2.6 * k); g.lineStyle(0.6 * k, 0xffffff, 1).strokeCircle(sign.x, sign.y, 2.6 * k);
+    person(lp, Math.atan2(sign.y - lp.y, sign.x - lp.x), null);
+    void u;
   }
 
   /** Commissaires : drapeau jaune agité près d'un incident ou sous voiture de sécurité, vert juste après. */
@@ -273,7 +318,7 @@ export class RaceView {
     };
     const a = at(S.m), b = at(S.m + 2), ang = Math.atan2(b.y - a.y, b.x - a.x);
     this.scHd = this.scHd === undefined ? ang : this.scHd + Math.atan2(Math.sin(ang - this.scHd), Math.cos(ang - this.scHd)) * Math.min(1, dt * 8 + 0.05);
-    this.sc.setVisible(true).setScale(this.carLen / (22 * u * HI)).setPosition(a.x, a.y).setRotation(this.scHd + Math.PI / 2);
+    this.sc.setVisible(true).setScale(this.carLen / carTexHeight(u * HI)).setPosition(a.x, a.y).setRotation(this.scHd + Math.PI / 2);
     if (S.state !== 'park') { // gyrophare
       const on = Math.sin(time / 70) > 0;
       this.fx.fillStyle(on ? 0xffb300 : 0x2e6bff, 0.55).fillCircle(a.x, a.y, this.carLen * 0.5);

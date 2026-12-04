@@ -3,12 +3,12 @@ import { UPGRADES, TIRES } from '../core/config.js';
 import { upgradeCost, DRIVERS, sponsorById } from '../core/season.js';
 import { PLAYER, TRAITS } from '../core/race.js';
 import { TEAMS, UI } from './art.js';
-import { makeCarTexturesReal as makeCarTextures } from './artReal.js';
+import { makeCarTexturesGT as makeCarTextures } from './cars.js';
 import { text, card, button, place, italic, slant } from './ui.js';
 import { CONFIG as G_CFG } from '../core/config.js';
 const G_ATK = G_CFG.ATTACK_COST;
 
-const HI = 3;
+const HI = 5;
 const css = (c) => '#' + c.toString(16).padStart(6, '0');
 
 /** Une voiture vue de dessus, nez vers le haut (ou tournée de `rot`), longueur `len` px réels. */

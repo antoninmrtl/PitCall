@@ -16,6 +16,7 @@ async function boot() {
   const [w, h] = size();
   const game = new Phaser.Game({
     type: Phaser.AUTO, parent, transparent: true, banner: false,
+    render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' }, // textures en puissance de 2 (voitures) réduites sans crénelage
     scale: { mode: Phaser.Scale.NONE, width: w, height: h, zoom: 1 / DPR },
     scene: [TitleScene, GarageScene, RaceScene, PodiumScene, StandingsScene, SeasonEndScene],
   });

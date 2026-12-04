@@ -39,10 +39,14 @@ export class Juice {
     this.parts.push({ kind: 'flame', x, y, vx: (dx * c - dy * s) * v, vy: (dx * s + dy * c) * v, life: 0.22 + Math.random() * 0.12, max: 0.34, r: (1.6 + Math.random() * 1.8) * u });
   }
 
-  /** Petite fumée grise (dépassement raté, freinage). */
-  puff(x, y) {
+  /** Fumée de pneus : 3 volutes douces qui gonflent, ralentissent et se dissipent (dx, dy = direction vers l'arrière). */
+  puff(x, y, dx = 0, dy = 0) {
     const u = this.scene.L.u;
-    this.parts.push({ kind: 'puff', x, y, vx: (Math.random() - 0.5) * 20 * u, vy: -10 * u, life: 0.5, max: 0.5, r: 3 * u });
+    for (let i = 0; i < 2; i++) {
+      const a = Math.random() * 6.28, life = 0.7 + Math.random() * 0.5;
+      this.parts.push({ kind: 'puff', x: x + Math.cos(a) * 1.5 * u, y: y + Math.sin(a) * 1.5 * u, vx: (dx * 18 + (Math.random() - 0.5) * 22) * u, vy: (dy * 18 + (Math.random() - 0.5) * 22) * u,
+        life, max: life, r: (1.2 + Math.random() * 1.0) * u, tone: Math.random() < 0.5 ? 0x9ea3ab : 0x868b94 });
+    }
   }
 
   pop(x, y, str, color, size = 20, hold = 420) {
@@ -71,7 +75,7 @@ export class Juice {
     this.g.clear();
     let n = 0; // compactage sur place (pas de nouveau tableau à chaque image)
     for (const p of this.parts) if ((p.life -= realDt) > 0) this.parts[n++] = p;
-    this.parts.length = Math.min(n, 220);
+    this.parts.length = Math.min(n, 360);
     for (const p of this.parts) {
       p.x += p.vx * realDt; p.y += p.vy * realDt;
       if (p.kind === 'paper') {
@@ -83,9 +87,10 @@ export class Juice {
         this.g.fillStyle(k > 0.6 ? 0xfff1a8 : k > 0.3 ? 0xffb020 : 0xff5a1f, k).fillCircle(p.x, p.y, p.r * (0.5 + k));
       } else {
         const k = p.life / p.max;
-        // fumée de pneus : voile gris léger qui s'étale (pas de boule blanche)
-        this.g.fillStyle(0xb8bcc4, 0.18 * k).fillCircle(p.x, p.y, p.r * (2.4 - k));
-        this.g.fillStyle(0xd8dbe0, 0.12 * k).fillCircle(p.x, p.y, p.r * (1.2 - 0.5 * k));
+        // fumée : bord doux (4 disques empilés de plus en plus petits), gonfle en ralentissant, s'efface
+        p.vx *= 0.96; p.vy *= 0.96;
+        const R = p.r * (1 + 2.2 * (1 - k) ** 0.6), a = 0.055 * Math.min(1, k * 1.6) * Math.min(1, (1 - k) * 8 + 0.3);
+        for (let i = 0; i < 4; i++) this.g.fillStyle(p.tone, a).fillCircle(p.x, p.y, R * (1 - i * 0.2));
       }
     }
   }
