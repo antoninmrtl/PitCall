@@ -225,6 +225,12 @@ export class RaceView {
       if (c.pit?.phase === 'stop') this.drawCrew(c, p, dx, dy, time);
       if (c.out && Math.random() < 0.3) juice.puff(p.x, p.y);
       if (c.puncture && !c.pit && Math.random() < 0.35) juice.puff(back.x, back.y); // pneu crevé : fumée et étincelles
+      if (c.wing && !c.pit && !c.out) { // aileron cassé : un morceau de carbone pend sur le côté du nez, quelques étincelles
+        const L = this.carLen, nx = -dy, ny = dx, fx0 = p.x + dx * L * 0.5 + nx * L * 0.16, fy0 = p.y + dy * L * 0.5 + ny * L * 0.16;
+        const flap = Math.sin(time / 70 + c.id) * 0.12;
+        this.tagG.lineStyle(L * 0.07, 0x1c1c1e, 1).lineBetween(fx0, fy0, fx0 - dx * L * (0.28 + flap * 0.3) + nx * L * (0.14 + flap), fy0 - dy * L * (0.28 + flap * 0.3) + ny * L * (0.14 + flap));
+        if (c.v > 12 && Math.random() < 0.12) juice.flame(fx0, fy0, -dx, -dy);
+      }
       if ((r.wet || 0) > 0.2 && !c.pit && c.v > 15 && Math.random() < 0.45 * r.wet) juice.puff(back.x, back.y, -dx * 0.6, -dy * 0.6); // gerbe d'eau derrière la voiture
       // gros freinage : petite fumée de pneus
       const dv = dt > 0 ? (c.v - (sp.vPrev ?? c.v)) / dt : 0; sp.vPrev = c.v;

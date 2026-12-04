@@ -328,6 +328,11 @@ export class RaceScene extends Phaser.Scene {
       this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, e.out ? 'Accident !' : 'Tête-à-queue', UI.redCss, 18, 700);
       this.juice.trauma = Math.min(1, this.juice.trauma + (mine ? 0.35 : 0.15));
       if (mine) sfx.lostSound();
+    } else if (e.type === 'wing') {
+      const c = r.cars[e.car];
+      this.juice.feedback(c.team === PLAYER ? 'medium' : 'small', sp(c.id).x, sp(c.id).y, [0x1c1c1e, 0x3a3a3c, TEAMS[c.team].color]);
+      this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, 'Aileron cassé', UI.redCss, 16, 700);
+      if (c.team === PLAYER) { sfx.lostSound(); this.tip?.('wing', 'Aileron cassé : la voiture glisse en virage. Le stand le répare (+2 s).'); }
     } else if (e.type === 'rainSoon') {
       sfx.denySound(); this.hud.flashCamera('Pluie dans 15 s', 6000);
     } else if (e.type === 'rainStart') {
@@ -343,7 +348,7 @@ export class RaceScene extends Phaser.Scene {
       if (c.team === PLAYER) { sfx.denySound(); this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, 'Trop tard pour le stand', UI.redCss, 15, 600); }
     } else if (e.type === 'pitDone') {
       const c = r.cars[e.car];
-      if (c.team === PLAYER) { sfx.coinSound(); this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, 'Pneus neufs', '#5e5ce6', 16, 400); }
+      if (c.team === PLAYER) { sfx.coinSound(); this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, e.wing ? 'Aileron réparé' : 'Pneus neufs', '#5e5ce6', 16, 400); }
     } else if (e.type === 'pitOut') {
       const c = r.cars[e.car];
       if (c.team === PLAYER && this.pitSlot === c.slot) this.time.delayedCall(700, () => { if (this.pitSlot === c.slot && !c.pit) this.closePit(); });

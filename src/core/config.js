@@ -30,7 +30,7 @@ export const CONFIG = {
   // pneus : grip = bonus de vitesse neuf, life = secondes avant d'être « usés » (30 % de gomme)
   WORN: 0.3, WORN_MALUS: 0.12, ATTACK_WEAR: 1.1, PUNCTURE_AT: 0.12, PUNCTURE_RATE: 0.25, PUNCTURE_SLOW: 0.4, // sous 30 % de gomme : jusqu'à -12 % de vitesse
   // stand : la voie des stands longe la ligne droite de départ (40 m avant, 40 m après)
-  PIT_IN: 40, PIT_OUT: 40, PIT_SPEED: 0.7, STOP_TIME: 1, BOX_GAP: 10, PIT_COOL: 0.3,
+  PIT_IN: 40, PIT_OUT: 40, PIT_SPEED: 0.7, STOP_TIME: 1, WING_FIX: 2, BOX_GAP: 10, PIT_COOL: 0.3,
   // moteur : chaleur 0..1. Attaque +0,15, Défense +0,06, refroidit de 0,035/s. Voyant à 0,7 ;
   // au-delà de 0,8, risque de casse (abandon) qui grimpe vite. Jamais de casse sans voyant allumé avant.
   HEAT_ATTACK: 0.2, HEAT_DEFEND: 0.06, HEAT_DECAY: 0.035, HEAT_WARN: 0.7, HEAT_RISK: 0.8, FAIL_RATE: 1.2,

@@ -193,10 +193,11 @@ export function step(r, dt) {
       yellow(r, ev, c.s);
     }
     if (c.puncture) k -= cfg.PUNCTURE_SLOW ?? 0.4;
+    if (c.wing) k -= 0.045; // aileron cassé : moins d'appui
     const tempLoss = Math.max(0, 0.5 - c.temp) * 0.1 + Math.max(0, c.temp - 0.85) * 0.25;
     k -= tempLoss;
     // adhérence : compte surtout en virage (gomme, usure, crevaison)
-    c.grip = tire.grip - (c.tread < cfg.WORN ? ((cfg.WORN - c.tread) / cfg.WORN) * cfg.WORN_MALUS : 0) - (c.puncture ? 0.15 : 0) - tempLoss - (wetT ? 0 : 0.12 * rainK);
+    c.grip = tire.grip - (c.tread < cfg.WORN ? ((cfg.WORN - c.tread) / cfg.WORN) * cfg.WORN_MALUS : 0) - (c.puncture ? 0.15 : 0) - tempLoss - (wetT ? 0 : 0.12 * rainK) - (c.wing ? 0.09 : 0);
     const ahead = onTrack[i - 1];
     c.ahead = ahead || null;
     if (ahead && ahead.s - c.s < cfg.SLIP_RANGE) k += cfg.SLIP_BONUS;
@@ -291,6 +292,7 @@ export function step(r, dt) {
       c.duel = null; c.laneUntil = r.t + 1.2; c.pass = 0; o.pass = 0; o.noPassUntil = r.t + cfg.REPASS_DELAY;
       if (c.team !== o.team) c.passes++; // un coéquipier ne compte pas
       ev.push({ type: 'pass', car: c.id, over: o.id, place: standings(r).indexOf(c) + 1 });
+    } else if (passZone(r, c.s) < 0.8 && r.rng() < 0.012 * dt) { breakWing(r, r.rng() < 0.6 ? c : o, ev); // roue contre roue en virage : petite touchette
     } else if (r.t > c.duelUntil) {
       if (r.t < o.defendUntil) ev.push({ type: 'duelFail', car: c.id, over: o.id }); // la défense a tenu
       c.duel = null; c.pass = 0; c.noPassUntil = r.t + 1.5;
@@ -340,12 +342,12 @@ function stepPit(r, c, dt, ev) {
   const cfg = r.cfg, p = c.pit, slow = c.base * cfg.PIT_SPEED;
   if (p.phase === 'in') {
     c.v = Math.max(2, Math.min(Math.max(slow, c.v - 18 * dt), Math.sqrt(2 * 14 * Math.max(0, p.stopAt - c.s)) + 1)); c.s += c.v * dt; // freine jusqu'à la boîte
-    if (c.s >= p.stopAt) { c.s = p.stopAt; c.v = 0; p.phase = 'stop'; p.until = r.t + cfg.STOP_TIME; ev.push({ type: 'pitStop', car: c.id }); }
+    if (c.s >= p.stopAt) { c.s = p.stopAt; c.v = 0; p.phase = 'stop'; p.until = r.t + cfg.STOP_TIME + (c.wing ? cfg.WING_FIX : 0); p.wing = !!c.wing; ev.push({ type: 'pitStop', car: c.id }); }
   } else if (p.phase === 'stop') {
     c.v = 0;
     if (r.t >= p.until) {
       c.tire = p.compound; c.tread = 1; c.temp = 0.2; c.heat = Math.max(0, c.heat - cfg.PIT_COOL); c.pits++;
-      p.phase = 'out'; c.puncture = false; ev.push({ type: 'pitDone', car: c.id });
+      p.phase = 'out'; c.puncture = false; c.wing = false; ev.push({ type: 'pitDone', car: c.id, wing: p.wing });
     }
   } else {
     c.v = Math.min(c.base, c.v + 9 * dt, slow * 1.2); c.s += c.v * dt;
@@ -393,6 +395,8 @@ function crash(r, b, f, ev) {
   const out = r.rng() < 0.22;
   b.spin = r.t + 2.4; b.pass = 0; b.attackUntil = 0;
   if (r.rng() < 0.4) f.spin = r.t + 1.5; else f.hitUntil = r.t + 1.5; // touché : il perd du temps aussi
+  if (!out && r.rng() < 0.5) breakWing(r, b, ev); // le nez a tapé
+  if (r.rng() < 0.25) breakWing(r, f, ev);
   if (out) { b.out = true; b.crashed = true; b.pitReq = null; b.ecoUntil = b.defendUntil = 0; }
   ev.push({ type: 'crash', car: b.id, other: f.id, out });
   incident(r, ev, out);
@@ -414,4 +418,11 @@ function stepRain(r, ev, dt) {
   const lead = Math.max(...r.cars.filter(running).map((c) => c.s), 0);
   if (!R.said && lead >= R.at - 15 * 38) { R.said = true; ev.push({ type: 'rainSoon' }); }
   if (lead >= R.at) { if (!R.started) { R.started = true; ev.push({ type: 'rainStart' }); } r.wet = Math.min(1, (r.wet || 0) + dt / 12); }
+}
+
+/** Aileron avant cassé : moins de vitesse et surtout moins d'adhérence en virage, jusqu'au stand (arrêt plus long). */
+function breakWing(r, c, ev) {
+  if (c.wing || c.out || c.finished || c.pit) return;
+  c.wing = true;
+  ev.push({ type: 'wing', car: c.id });
 }

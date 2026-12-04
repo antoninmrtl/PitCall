@@ -14,6 +14,10 @@ export function rivalPlan(rng) { return { ...PLANS[Math.floor(rng() * PLANS.leng
 export function rivalOrders(r) {
   const out = [], cfg = r.cfg, ranked = standings(r);
   if (r.t < 3) return out;
+  for (const c of r.cars) { // aileron cassé : on rentre le réparer (pas tout de suite, le temps que le stand se prépare)
+    if (!c.plan || !c.wing || !running(c) || c.pit || c.pitReq || r.total - c.s < cfg.LAP * 0.8 || r.rng() > 0.02) continue;
+    out.push({ car: c.id, kind: 'pit', tire: c.tire === 'wet' ? 'wet' : !c.pits && c.plan.next ? c.plan.next : c.tread < 0.6 ? 'medium' : c.tire });
+  }
   for (const c of r.cars) { // arrêts au stand prévus
     if (!c.plan || !running(c) || c.pit || c.pitReq || c.pits) continue;
     if (c.plan.stopTread && c.tire !== 'wet' && c.tread < c.plan.stopTread && r.total - c.s > cfg.LAP * 0.9) out.push({ car: c.id, kind: 'pit', tire: c.plan.next });

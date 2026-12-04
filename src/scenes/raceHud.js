@@ -22,7 +22,8 @@ export function carHint(r, c, ranked = standings(r)) {
   if (r.t < (c.spin || 0)) return { text: 'Tête-à-queue !', color: UI.redCss };
   if (c.finished) return { text: `Arrivée : ${place(c.finished)}`, color: UI.inkCss };
   if (c.puncture && !c.pit) return { text: c.pitReq ? 'Crevaison : au stand' : 'Crevaison !', color: UI.redCss };
-  if (c.pit) return { text: c.pit.phase === 'stop' ? 'Arrêt au stand' : 'Voie des stands', color: '#5e5ce6' };
+  if (c.pit) return { text: c.pit.phase === 'stop' ? (c.pit.wing ? 'Pneus et aileron' : 'Arrêt au stand') : 'Voie des stands', color: '#5e5ce6' };
+  if (c.wing) return { text: c.pitReq ? 'Aileron : au stand' : 'Aileron cassé : stand', color: UI.redCss, suggest: c.pitReq ? undefined : 'pit' };
   if (r.sc) return { text: 'Voiture de sécurité', color: '#b38600' };
   if (r.t < c.attackUntil) return { text: `Attaque ${fr(c.attackUntil - r.t)} s`, color: ATK_CSS };
   if (r.t < c.defendUntil) return { text: `Défense ${fr(c.defendUntil - r.t)} s`, color: DEF_CSS };

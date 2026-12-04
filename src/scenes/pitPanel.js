@@ -78,7 +78,7 @@ export class PitPanel {
     const s = this.scene, r = s.race, c = this.car, u = s.L.u, g = this.g, cfg = r.cfg;
     g.clear();
     tireChip(g, this.stateT.x - 11 * u, this.stateY, 7 * u, c.tire);
-    this.stateT.setText(this.compact ? `Gomme ${Math.round(c.tread * 100)} %` : `${TIRES[c.tire].name} · gomme ${Math.round(c.tread * 100)} % · moteur ${Math.round(c.heat * 100)} %`);
+    this.stateT.setText(c.wing && !c.pit ? (this.compact ? 'Aileron cassé' : `Aileron cassé · gomme ${Math.round(c.tread * 100)} %`) : this.compact ? `Gomme ${Math.round(c.tread * 100)} %` : `${TIRES[c.tire].name} · gomme ${Math.round(c.tread * 100)} % · moteur ${Math.round(c.heat * 100)} %`);
     for (const t of this.tiles) {
       const on = t.key === (c.pit?.compound || this.sel);
       slant(g.fillStyle(on ? PIT : UI.muted, on ? 0.12 : 1), t.x, t.y, t.w, t.h, 8 * u);
@@ -89,12 +89,12 @@ export class PitPanel {
     let label, fill = PIT, prog = -1;
     if (!running(c)) { label = c.out ? 'Voiture arrêtée' : 'Course finie'; fill = 0x5a5e66; }
     else if (c.pit) {
-      if (c.pit.phase === 'stop') { prog = 1 - (c.pit.until - r.t) / cfg.STOP_TIME; label = `${this.compact ? 'Pneus' : 'Changement des pneus'} ${fr(Math.max(0, c.pit.until - r.t))} s`; }
+      if (c.pit.phase === 'stop') { prog = 1 - (c.pit.until - r.t) / (cfg.STOP_TIME + (c.pit.wing ? cfg.WING_FIX : 0)); label = `${c.pit.wing ? (this.compact ? 'Aileron' : 'Pneus et aileron') : this.compact ? 'Pneus' : 'Changement des pneus'} ${fr(Math.max(0, c.pit.until - r.t))} s`; }
       else label = c.pit.phase === 'in' ? 'Voie des stands' : this.compact ? 'Sortie !' : 'Sortie des stands !';
     } else if (c.pitReq) { label = `Annuler · ${this.compact ? '' : 'entrée dans '}${Math.round(toPitEntry(r, c))} m`; fill = UI.red; }
     else if (!pitPossible(r, c)) { label = 'Trop tard : dernier tour'; fill = 0x5a5e66; }
     else { // temps perdu estimé : voie des stands plus lente + arrêt
-      const d = cfg.PIT_IN + cfg.PIT_OUT, lost = d / (c.base * cfg.PIT_SPEED) - d / c.base + cfg.STOP_TIME + 0.6;
+      const d = cfg.PIT_IN + cfg.PIT_OUT, lost = d / (c.base * cfg.PIT_SPEED) - d / c.base + cfg.STOP_TIME + (c.wing ? cfg.WING_FIX : 0) + 0.6;
       label = this.compact ? `Stand : ${TIRES[this.sel].name}` : `Stand : ${TIRES[this.sel].name} · env. ${fr(lost)} s perdues`;
     }
     slant(g.fillStyle(UI_INK, 0.3), B.x, B.y + 3 * u, B.w, B.h, 10 * u);
