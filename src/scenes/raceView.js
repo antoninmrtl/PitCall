@@ -1,7 +1,7 @@
 // Le circuit et les voitures à l'écran. Lit l'état de la course (src/core/race.js) sans le modifier.
 // Dépassements visibles : quand la règle fait passer une voiture devant, l'affichage garde un « retard »
 // qui se résorbe en ~1 s ; la voiture qui double se déporte et remonte à côté, celle doublée s'écarte.
-import { posAt } from '../core/track.js';
+import { posAt, widthAt } from '../core/track.js';
 import { PLAYER } from '../core/race.js';
 import { pitOff, TEAMS, UI } from './art.js';
 import { makeCarTexturesGT, carTexHeight } from './cars.js'; // anciens visuels : makeCarTextures (art.js), makeCarTexturesReal (artReal.js)
@@ -25,7 +25,7 @@ export class RaceView {
       drawWorld(tg, G);
       // limites de secteur : ligne pointillée en travers de la piste et deux panneaux violets
       for (const f of [1 / 3, 2 / 3]) {
-        const p = posAt(track, f), q = this.fit.map(p.x, p.y), W = this.fit.width / 2;
+        const p = posAt(track, f), q = this.fit.map(p.x, p.y), W = this.fit.width * widthAt(track, f) / 2;
         for (let d = -W; d < W; d += 6 * u) { const a = d, b = Math.min(W, d + 3 * u); tg.lineStyle(1.6 * u, 0xffffff, 0.55).lineBetween(q.x + p.nx * a, q.y + p.ny * a, q.x + p.nx * b, q.y + p.ny * b); }
         for (const sd of [-1, 1]) { const o = sd * (W + 5 * u); tg.fillStyle(0x1d2230, 1).fillRect(q.x + p.nx * o - 3 * u, q.y + p.ny * o - 3 * u, 6 * u, 6 * u); tg.fillStyle(0x8c4fe0, 1).fillRect(q.x + p.nx * o - 2 * u, q.y + p.ny * o - 2 * u, 4 * u, 4 * u); }
       }
@@ -52,7 +52,7 @@ export class RaceView {
     // postes de commissaires (un par secteur), à l'extérieur de la piste
     const fit = this.fit, cx0 = track.pts.reduce((a, p) => a + p[0], 0) / track.n, cy0 = track.pts.reduce((a, p) => a + p[1], 0) / track.n;
     this.posts = [0.13, 0.3, 0.46, 0.62, 0.78, 0.92].map((f) => {
-      const p = posAt(track, f), side = (p.x - cx0) * p.nx + (p.y - cy0) * p.ny > 0 ? 1 : -1, q = fit.map(p.x, p.y), o = side * fit.width * 0.95;
+      const p = posAt(track, f), side = (p.x - cx0) * p.nx + (p.y - cy0) * p.ny > 0 ? 1 : -1, q = fit.map(p.x, p.y), o = side * fit.width * widthAt(track, f) * 0.95;
       return { f, x: q.x + p.nx * o, y: q.y + p.ny * o, m: f * scene.cfg.LAP };
     });
     scene.inTrack = true;
@@ -101,7 +101,7 @@ export class RaceView {
       const pl = sp.line, line = (this.lineAt(f) * pl.k + pl.amp * Math.sin(mm * 0.012 * pl.sp * 6 + pl.ph)) * Math.max(0, 1 - Math.abs(sp.vl));
       let off = line + sp.vl * 0.3 - 0.05;
       if (sp.pb > 0.001) { const pm = mod(mm + r.cfg.LAP / 2, r.cfg.LAP) - r.cfg.LAP / 2; off += (pitOff(pm, r.cfg) - off) * sp.pb; }
-      off *= this.fit.width;
+      off *= this.fit.width * widthAt(this.track, f); // piste plus ou moins large selon l'endroit
       return { x: q.x + p.nx * off, y: q.y + p.ny * off };
     };
     const a = at(m), b = at(m + 2);

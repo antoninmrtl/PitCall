@@ -33,7 +33,7 @@ export function drawRunoffs(g, G) {
     const inner = [], outer = [];
     for (let k = 0; k <= len; k++) {
       const i = (sg.a - 8 + k + n) % n, env = Math.sin((Math.PI * k) / len) ** 0.6;
-      const oIn = s * (W / 2 + kw), oOut = s * (W / 2 + kw + (W * R - W / 2 - kw) * env);
+      const hw = G.Wi(i) / 2, oIn = s * (hw + kw), oOut = s * (hw + kw + Math.max(W * 0.3, W * R - hw - kw) * env); // part du bord réel (piste plus ou moins large)
       const p = G.at(i, oOut);
       if (G.pitZone(i) || !G.clearOf(p.x, p.y, W * 0.62, i)) { if (outer.length > 2) break; inner.length = 0; outer.length = 0; continue; }
       inner.push(G.at(i, oIn)); outer.push(p);

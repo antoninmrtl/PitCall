@@ -2,6 +2,7 @@
 // Herbe texturée, asphalte granuleux, gomme et traces de freinage, vibreurs en blocs, bacs à graviers,
 // murs de pneus, rails, arbres en relief, tribune, paddock ; voitures GT (vitrages, phares, aileron).
 import { TEAMS } from './art.js';
+import { trackWidths } from '../core/track.js';
 
 export const REAL = { asphalt: 0x34363b, edge: 0x24262a, roof: 0x4a4e57, roofEdge: 0x3c4048, lane: 0x2e3035, grass: 0x34502a };
 const GRASS = [0x34502a, 0x304a26, 0x3a582f, 0x2b4422, 0x415f33];
@@ -19,6 +20,7 @@ export function drawTrackReal(g, box, fit, track, u, hooks = {}) {
   g.clear();
   const rng = seeded(11), rad = 16 * u;
   const pts = track.pts.map(([x, y]) => fit.map(x, y)), n = pts.length, W = fit.width;
+  const wm = trackWidths(track), Wi = (i) => W * wm[((i % n) + n) % n]; // largeur locale (épingles larges, courbes rapides étroites)
   const K = 6, frame = pts.map((p, i) => {
     const a = pts[(i - K + n) % n], b = pts[(i + K) % n], c = pts[(i + 1) % n];
     const dx = c.x - p.x, dy = c.y - p.y, l = Math.hypot(dx, dy) || 1;
@@ -95,11 +97,11 @@ export function drawTrackReal(g, box, fit, track, u, hooks = {}) {
   }
 
   // 4. piste : ombre douce, bord, asphalte, grain
-  for (const p of pts) g.fillStyle(0x000000, 0.05).fillCircle(p.x + 2 * u, p.y + 3 * u, W / 2 + 5 * u);
-  for (const p of pts) g.fillStyle(REAL.edge, 1).fillCircle(p.x, p.y, W / 2 + 1.4 * u);
-  for (const p of pts) g.fillStyle(REAL.asphalt, 1).fillCircle(p.x, p.y, W / 2);
+  pts.forEach((p, i) => g.fillStyle(0x000000, 0.05).fillCircle(p.x + 2 * u, p.y + 3 * u, Wi(i) / 2 + 5 * u));
+  pts.forEach((p, i) => g.fillStyle(REAL.edge, 1).fillCircle(p.x, p.y, Wi(i) / 2 + 1.4 * u));
+  pts.forEach((p, i) => g.fillStyle(REAL.asphalt, 1).fillCircle(p.x, p.y, Wi(i) / 2));
   for (let i = 0; i < n; i++) for (let k = 0; k < 18; k++) {
-    const o = (rng() - 0.5) * W * 0.94, f = frame[i], t = (rng() - 0.5) * 4 * u;
+    const o = (rng() - 0.5) * Wi(i) * 0.94, f = frame[i], t = (rng() - 0.5) * 4 * u;
     const x = pts[i].x + f.nx * o + f.tx * t, y = pts[i].y + f.ny * o + f.ty * t, z = (0.35 + rng() * 0.45) * u;
     const r = rng(); g.fillStyle(r < 0.45 ? 0x4a4c52 : r < 0.9 ? 0x27292d : 0x6d7078, r < 0.9 ? 0.5 : 0.7).fillRect(x, y, z, z);
   }
@@ -107,14 +109,14 @@ export function drawTrackReal(g, box, fit, track, u, hooks = {}) {
   for (let k = 0; k < 40; k++) {
     const i = Math.floor(rng() * n), f = frame[i]; let o = (rng() - 0.5) * W * 0.8, a = at(i, o);
     for (let m = 1; m < 6 + rng() * 8; m++) {
-      const j = (i + m) % n; o += (rng() - 0.5) * W * 0.12; o = Math.max(-W * 0.45, Math.min(W * 0.45, o)); const b = at(j, o);
+      const j = (i + m) % n; o += (rng() - 0.5) * W * 0.12; o = Math.max(-Wi(j) * 0.45, Math.min(Wi(j) * 0.45, o)); const b = at(j, o);
       g.lineStyle(0.5 * u, 0x111214, 0.55).lineBetween(a.x, a.y, b.x, b.y); a = b;
     }
   }
   // grilles d'évacuation le long du bord, sur les lignes droites
   for (let i = 0; i < n; i += 9) {
     if (corner(i)) continue;
-    const f = frame[i], p = at(i, outSide(i) * (W / 2 - 3.6 * u)), L = 2.6 * u, w = 1.1 * u;
+    const f = frame[i], p = at(i, outSide(i) * (Wi(i) / 2 - 3.6 * u)), L = 2.6 * u, w = 1.1 * u;
     g.fillStyle(0x0d0e10, 0.8).fillPoints([{ x: p.x - f.tx * L - f.nx * w, y: p.y - f.ty * L - f.ny * w }, { x: p.x + f.tx * L - f.nx * w, y: p.y + f.ty * L - f.ny * w }, { x: p.x + f.tx * L + f.nx * w, y: p.y + f.ty * L + f.ny * w }, { x: p.x - f.tx * L + f.nx * w, y: p.y - f.ty * L + f.ny * w }], true);
     for (let m = -2; m <= 2; m++) g.lineStyle(0.25 * u, 0x6d7078, 0.8).lineBetween(p.x + f.tx * m * 1.1 * u - f.nx * w, p.y + f.ty * m * 1.1 * u - f.ny * w, p.x + f.tx * m * 1.1 * u + f.nx * w, p.y + f.ty * m * 1.1 * u + f.ny * w);
   }
@@ -129,7 +131,7 @@ export function drawTrackReal(g, box, fit, track, u, hooks = {}) {
   // trajectoire gommée : bande sombre qui suit la trajectoire idéale (corde des virages)
   const line = racing(frame, n);
   for (let i = 0; i < n; i++) {
-    const p = at(i, line[i] * W);
+    const p = at(i, line[i] * Wi(i));
     g.fillStyle(0x15161a, 0.07).fillCircle(p.x, p.y, W * 0.2);
     g.fillStyle(0x15161a, 0.05).fillCircle(p.x, p.y, W * 0.11);
   }
@@ -137,14 +139,14 @@ export function drawTrackReal(g, box, fit, track, u, hooks = {}) {
   for (let i = 0; i < n; i++) {
     if (!corner(i)) continue;
     const side = -Math.sign(frame[i].curv);
-    for (let k = 0; k < 6; k++) { const o = side * W * (0.22 + rng() * 0.24), p = at(i, o); g.fillStyle(0x0c0d10, 0.5).fillCircle(p.x + (rng() - 0.5) * 3 * u, p.y + (rng() - 0.5) * 3 * u, (0.25 + rng() * 0.35) * u); }
+    for (let k = 0; k < 6; k++) { const o = side * Wi(i) * (0.22 + rng() * 0.24), p = at(i, o); g.fillStyle(0x0c0d10, 0.5).fillCircle(p.x + (rng() - 0.5) * 3 * u, p.y + (rng() - 0.5) * 3 * u, (0.25 + rng() * 0.35) * u); }
   }
   // traces de freinage avant les virages (paires de traits noirs)
   for (let i = 0; i < n; i++) {
     const j = (i + 14) % n;
     if (corner(i) || !corner(j) || rng() < 0.4) continue;
     for (let s = 0; s < 3; s++) {
-      const o = line[i] * W + (rng() - 0.5) * W * 0.3, len = 8 + Math.floor(rng() * 8);
+      const o = line[i] * Wi(i) + (rng() - 0.5) * Wi(i) * 0.3, len = 8 + Math.floor(rng() * 8);
       for (const side of [-1, 1]) for (let k = 0; k < len; k++) {
         const a = (i + k) % n, b = (i + k + 1) % n, oo = o + side * W * 0.09;
         const A = at(a, oo), B = at(b, oo);
@@ -154,25 +156,25 @@ export function drawTrackReal(g, box, fit, track, u, hooks = {}) {
   }
   // lignes blanches de bord
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
-    const A = at(i, s * (W / 2 - 1.8 * u)), B = at((i + 1) % n, s * (W / 2 - 1.8 * u));
+    const A = at(i, s * (Wi(i) / 2 - 1.8 * u)), B = at((i + 1) % n, s * (Wi(i + 1) / 2 - 1.8 * u));
     g.lineStyle(1.1 * u, 0xe8e8e8, 0.75).lineBetween(A.x, A.y, B.x, B.y);
   }
   // vibreurs en blocs rouges et blancs (extérieur et corde), dans les virages
   const kw = Math.max(2.4 * u, W * 0.085);
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
     if (!corner(i)) continue;
-    const b = (i + 1) % n, o0 = s * (W / 2 - 0.4 * u), o1 = s * (W / 2 + kw);
-    const q = [at(i, o0), at(b, o0), at(b, o1), at(i, o1)];
+    const b = (i + 1) % n, o0 = s * (Wi(i) / 2 - 0.4 * u), o1 = s * (Wi(i) / 2 + kw), p0 = s * (Wi(b) / 2 - 0.4 * u), p1 = s * (Wi(b) / 2 + kw);
+    const q = [at(i, o0), at(b, p0), at(b, p1), at(i, o1)];
     g.fillStyle(KERB[Math.floor(i / 3) % 2], 1).fillPoints(q, true);
-    const e = [at(i, o1), at(b, o1), at(b, o1 + s * 0.8 * u), at(i, o1 + s * 0.8 * u)];
+    const e = [at(i, o1), at(b, p1), at(b, p1 + s * 0.8 * u), at(i, o1 + s * 0.8 * u)];
     g.fillStyle(0x000000, 0.2).fillPoints(e, true);
-    const h = [at(i, o0 + s * kw * 0.15), at(b, o0 + s * kw * 0.15), at(b, o0 + s * kw * 0.3), at(i, o0 + s * kw * 0.3)];
+    const h = [at(i, o0 + s * kw * 0.15), at(b, p0 + s * kw * 0.15), at(b, p0 + s * kw * 0.3), at(i, o0 + s * kw * 0.3)];
     g.fillStyle(0xffffff, 0.18).fillPoints(h, true);
     if (rng() < 0.45) { const m = at(i, o0 + s * kw * 0.5); g.fillStyle(0x0c0d10, 0.22).fillEllipse(m.x, m.y, kw * 1.6, kw * 0.7); }
   }
   for (let i = 0; i < n; i += 3) { // terre arrachée là où les voitures sortent large
     const j = (i + n - 8) % n; if (!corner(j) || corner(i) || rng() < 0.5) continue;
-    const s = -Math.sign(frame[j].curv), p = at(i, s * (W / 2 + kw + 3 * u));
+    const s = -Math.sign(frame[j].curv), p = at(i, s * (Wi(i) / 2 + kw + 3 * u));
     if (!clearOf(p.x, p.y, W * 0.7, i)) continue;
     g.fillStyle(0x6b5536, 0.45).fillEllipse(p.x, p.y, (6 + rng() * 6) * u, (2.5 + rng() * 2) * u);
     for (let k = 0; k < 6; k++) g.fillStyle(0x4a3b26, 0.6).fillCircle(p.x + (rng() - 0.5) * 8 * u, p.y + (rng() - 0.5) * 4 * u, 0.4 * u);

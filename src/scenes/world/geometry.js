@@ -1,5 +1,6 @@
+import { trackWidths } from '../../core/track.js';
 // Géométrie du circuit à l'écran, partagée par tout le décor : points, repère local (tangente, normale,
-// courbure), mètres → pixels, tests de place libre, et ombres longues du soleil couchant.
+// courbure), largeur locale, mètres → pixels, tests de place libre, et ombres longues du soleil couchant.
 
 export function seeded(a) { return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 export const pick = (rng, a) => a[Math.floor(rng() * a.length)];
@@ -23,6 +24,7 @@ export function geometry(box, fit, track, cfg, u) {
     box, fit, track, cfg, u, pts, n, W, frame, M, cx, cy,
     occupied: [], // zones déjà prises (cercles) : les arbres et objets les évitent
     labels: [],   // textes peints (dessinés dans la texture à la cuisson)
+    wm: trackWidths(track), Wi: (i) => W * G.wm[((i % n) + n) % n], // largeur locale de la piste en px
     corner: (i) => Math.abs(frame[i].curv) > 0.12,
     pitZone: (i) => i < 50 || i > n - 50,
     at: (i, o) => ({ x: pts[i].x + frame[i].nx * o, y: pts[i].y + frame[i].ny * o }),

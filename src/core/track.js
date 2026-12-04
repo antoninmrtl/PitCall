@@ -103,3 +103,30 @@ function makeProfile(track) {
   const inv = v.reduce((a, b) => a + 1 / b, 0) / n; // normalisé pour garder le même temps au tour
   return v.map((x) => x * inv);
 }
+
+/** Largeur relative de la piste en chaque point (moyenne ~1), comme un vrai circuit : épingles et gros freinages
+ *  élargis (place pour dépasser), courbes rapides un peu plus étroites, petites variations sur les droites,
+ *  et largeur normale autour de la ligne des stands (la voie des stands ne bouge pas). Calculée une fois par circuit. */
+export function trackWidths(track) {
+  if (track._wid) return track._wid;
+  const P = track.pts, n = P.length, K = 6, curv = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = P[(i - K + n) % n], p = P[i], b = P[(i + K) % n];
+    let d = Math.atan2(b[1] - p[1], b[0] - p[0]) - Math.atan2(p[1] - a[1], p[0] - a[0]);
+    curv[i] = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+  }
+  const ss = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const avg = (arr, r) => arr.map((_, i) => { let s = 0; for (let k = -r; k <= r; k++) s += arr[(i + k + n) % n]; return s / (2 * r + 1); });
+  const c = avg(curv, 8);
+  const cmax = Math.max(...c) || 1; // courbure relative : 1 = le virage le plus serré du circuit
+  let w = c.map((v, i) => { const a = v / cmax; return 1 + 0.34 * ss(0.55, 0.9, a) - 0.13 * ss(0.15, 0.3, a) * (1 - ss(0.45, 0.6, a)) + 0.05 * Math.sin((i / n) * Math.PI * 6 + 1.3); });
+  w = avg(avg(w, 10), 10); // transitions progressives (pas de marche d'escalier)
+  for (let i = 0; i < n; i++) { const d = Math.min(i, n - i); const k = ss(50, 75, d); w[i] = 1 + (w[i] - 1) * k; } // ligne des stands : largeur normale
+  track._wid = w;
+  return w;
+}
+/** Largeur relative à la fraction de tour f. */
+export function widthAt(track, f) {
+  const w = trackWidths(track), n = w.length, x = (((f % 1) + 1) % 1) * n, i = Math.floor(x) % n, k = x - Math.floor(x);
+  return w[i] * (1 - k) + w[(i + 1) % n] * k;
+}
