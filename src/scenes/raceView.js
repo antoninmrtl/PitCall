@@ -128,6 +128,41 @@ export class RaceView {
       g.fillStyle(0xff5a3c, 0.7 * tk).fillCircle(tx, ty, L * 0.05);
     }
   }
+  /** Conduite : la voiture vise un point devant elle sur sa trajectoire et braque avec une vitesse de rotation limitée. */
+  steer(c, sp, dt) {
+    const r = this.race, p = this.carPos(c); sp._p = p;
+    // vraie conduite : la voiture vise un point devant elle sur sa trajectoire, braque avec une vitesse
+    // de rotation limitée (moins vite quand elle va vite) et avance dans la direction où elle pointe.
+    const W = (a) => Math.atan2(Math.sin(a), Math.cos(a)), far = Math.hypot(p.x - (sp.px ?? 1e9), p.y - (sp.py ?? 1e9));
+    if (sp.px === undefined || c.pit || dt <= 0 || dt > 0.2 || far > this.carLen * 4 || r.t < (c.spin || 0)) {
+      if (sp.px === undefined || far > this.carLen * 4 || c.pit) { sp.px = p.x; sp.py = p.y; sp.hd = p.angle; }
+      else { sp.px += (p.x - sp.px) * Math.min(1, dt * 8); sp.py += (p.y - sp.py) * Math.min(1, dt * 8); sp.hd += W(p.angle - sp.hd) * Math.min(1, dt * 6); }
+      sp.yaw = 0;
+    } else {
+      const look = this.carPos(c, -(5 + c.v * 0.35)), want = Math.atan2(look.y - sp.py, look.x - sp.px);
+      const maxYaw = Math.min(3.2, 26 / Math.max(8, c.v)), yaw = Math.max(-maxYaw, Math.min(maxYaw, W(want - sp.hd) * 7));
+      sp.hd = W(sp.hd + yaw * dt);
+      const step = c.v * this.ppm * dt;
+      sp.px += Math.cos(sp.hd) * step; sp.py += Math.sin(sp.hd) * step;
+      // rappel doux vers la position de course (l'image ne s'éloigne jamais du classement)
+      const k = Math.min(1, dt * 2.5); sp.px += (p.x - sp.px) * k; sp.py += (p.y - sp.py) * k;
+      sp.yaw = (sp.yaw || 0) + (yaw - (sp.yaw || 0)) * Math.min(1, dt * 5);
+    }
+  }
+  /** Deux voitures ne se dessinent jamais l'une sur l'autre : on les écarte sur le côté (ou l'une derrière l'autre si c'est plus court). */
+  separate(r) {
+    const L = this.carLen, LO = L * 0.94, LA = L * 0.5;
+    const live = r.cars.filter((c) => !c.out && !c.pit && (this.sprites[c.id].pb || 0) < 0.05 && this.sprites[c.id].px !== undefined).map((c) => this.sprites[c.id]);
+    for (let it = 0; it < 3; it++) for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+      const A = live[i], B = live[j], rx = B.px - A.px, ry = B.py - A.py;
+      if (rx * rx + ry * ry > L * L * 1.2) continue;
+      const ca = Math.cos(A.hd), sa = Math.sin(A.hd), dl = rx * ca + ry * sa, dw = -rx * sa + ry * ca;
+      const eL = LO - Math.abs(dl), eW = LA - Math.abs(dw);
+      if (eL <= 0 || eW <= 0) continue;
+      if (eW < eL) { const k = (eW / 2) * (dw >= 0 ? 1 : -1); A.px += sa * k; A.py -= ca * k; B.px -= sa * k; B.py += ca * k; }
+      else { const k = (eL / 2) * (dl >= 0 ? 1 : -1); A.px -= ca * k; A.py -= sa * k; B.px += ca * k; B.py += sa * k; }
+    }
+  }
   lineAt(f) { const n = this.line.length, x = f * n, i = Math.floor(x) % n, k = x - Math.floor(x); return this.line[i] * (1 - k) + this.line[(i + 1) % n] * k; }
 
   update(time) {
@@ -151,28 +186,13 @@ export class RaceView {
       const target = c.pit ? 0 : c.out ? -3.2 : c.finished ? -1.1 : c.duel != null ? 1.2 : r.t < (c.laneUntil || 0) ? 0.8 : c.pass > 0.35 ? 0.3 + Math.min(0.4, c.pass / 10) : duelled ? -0.75 : r.t < c.defendUntil && r.cars.some((o) => o.ahead === c && c.s - o.s < 14) ? 0.55 : r.t < sp.dodgeUntil ? -0.4 : 0;
       { const lim = dt * (c.out || c.pit ? 2.5 : 0.9); sp.vl += Math.max(-lim, Math.min(lim, (target - sp.vl) * Math.min(1, dt * 3))); } // déport progressif, vitesse latérale bornée
     }
+    for (const c of r.cars) this.steer(c, this.sprites[c.id], dt);
+    this.separate(r);
     for (const c of r.cars) {
-      const sp = this.sprites[c.id], p = this.carPos(c);
-      // vraie conduite : la voiture vise un point devant elle sur sa trajectoire, braque avec une vitesse
-      // de rotation limitée (moins vite quand elle va vite) et avance dans la direction où elle pointe.
-      const W = (a) => Math.atan2(Math.sin(a), Math.cos(a)), far = Math.hypot(p.x - (sp.px ?? 1e9), p.y - (sp.py ?? 1e9));
-      if (sp.px === undefined || c.pit || dt <= 0 || dt > 0.2 || far > this.carLen * 4 || r.t < (c.spin || 0)) {
-        if (sp.px === undefined || far > this.carLen * 4 || c.pit) { sp.px = p.x; sp.py = p.y; sp.hd = p.angle; }
-        else { sp.px += (p.x - sp.px) * Math.min(1, dt * 8); sp.py += (p.y - sp.py) * Math.min(1, dt * 8); sp.hd += W(p.angle - sp.hd) * Math.min(1, dt * 6); }
-        sp.yaw = 0;
-      } else {
-        const look = this.carPos(c, -(5 + c.v * 0.35)), want = Math.atan2(look.y - sp.py, look.x - sp.px);
-        const maxYaw = Math.min(3.2, 26 / Math.max(8, c.v)), yaw = Math.max(-maxYaw, Math.min(maxYaw, W(want - sp.hd) * 7));
-        sp.hd = W(sp.hd + yaw * dt);
-        const step = c.v * this.ppm * dt;
-        sp.px += Math.cos(sp.hd) * step; sp.py += Math.sin(sp.hd) * step;
-        // rappel doux vers la position de course (l'image ne s'éloigne jamais du classement)
-        const k = Math.min(1, dt * 2.5); sp.px += (p.x - sp.px) * k; sp.py += (p.y - sp.py) * k;
-        sp.yaw = (sp.yaw || 0) + (yaw - (sp.yaw || 0)) * Math.min(1, dt * 5);
-      }
+      const sp = this.sprites[c.id], p = sp._p;
       // dérive : en courbe rapide l'arrière décroche un peu, davantage sur pneus usés
       const wear = 1 + Math.max(0, 0.5 - c.tread) * 2;
-      sp.slip = Math.max(-0.1 * wear, Math.min(0.1 * wear, sp.yaw * (c.v / 33) * 0.05 * wear));
+      sp.slip = Math.max(-0.05 * wear, Math.min(0.05 * wear, sp.yaw * (c.v / 33) * 0.03 * wear));
       p.x = sp.px; p.y = sp.py; p.angle = sp.hd + sp.slip;
       sp.x = p.x; sp.y = p.y; sp.angle = p.angle;
       const dx = Math.cos(p.angle), dy = Math.sin(p.angle);
@@ -194,8 +214,7 @@ export class RaceView {
         }
       }
       if (r.t < c.attackUntil && !c.finished) {
-        juice.flame(back.x, back.y, -dx, -dy);
-        if (Math.random() < 0.6) juice.flame(back.x, back.y, -dx, -dy);
+        if (Math.random() < 0.5) for (const sd of [-1, 1]) juice.flame(back.x - dy * this.carLen * 0.18 * sd, back.y + dx * this.carLen * 0.18 * sd, -dx, -dy); // petites flammes d'échappement
       }
       if (r.t < c.defendUntil && !c.finished) { // bouclier derrière la voiture : bloque celui qui suit
         const a = p.angle + Math.PI, rad = this.carLen * 0.85;
@@ -285,11 +304,14 @@ export class RaceView {
     const r = this.race, u = this.scene.L.u, atk = r.t < c.attackUntil && !c.finished;
     const len = Math.max(0, c.v) * (atk ? 0.55 : 0.28), N = 5, w0 = this.carLen * (atk ? 0.6 : 0.42);
     if (len < 0.5 || !atk) return; // traînée seulement en attaque (sinon : réalisme, les feux suffisent)
-    let prev = this.carPos(c);
-    for (let k = 1; k <= N; k++) {
-      const q = this.carPos(c, (len * k) / N), a = 1 - k / N;
-      this.fx.lineStyle(w0 * a + u, atk ? 0xffd166 : 0xffffff, (atk ? 0.75 : 0.45) * a).lineBetween(prev.x, prev.y, q.x, q.y);
-      prev = q;
+    for (const sd of [-1, 1]) {
+      let prev = null;
+      for (let k = 0; k <= N; k++) {
+        const q = this.carPos(c, (len * k) / N), nx = -Math.sin(q.angle), ny = Math.cos(q.angle), o = this.carLen * 0.3 * sd, a = 1 - k / N;
+        const pt = { x: q.x + nx * o, y: q.y + ny * o };
+        if (prev) this.fx.lineStyle(0.9 * u, 0xffd166, 0.35 * a).lineBetween(prev.x, prev.y, pt.x, pt.y);
+        prev = pt;
+      }
     }
     if (atk && c.team === PLAYER) { // lignes de vitesse autour de l'attaquant
       const p = this.carPos(c), dx = Math.cos(p.angle), dy = Math.sin(p.angle);

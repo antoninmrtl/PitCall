@@ -35,8 +35,8 @@ export class Juice {
 
   /** Flamme derrière une voiture qui attaque (x, y = arrière ; dx, dy = direction vers l'arrière). */
   flame(x, y, dx, dy) {
-    const u = this.scene.L.u, a = (Math.random() - 0.5) * 0.8, c = Math.cos(a), s = Math.sin(a), v = (40 + Math.random() * 50) * u;
-    this.parts.push({ kind: 'flame', x, y, vx: (dx * c - dy * s) * v, vy: (dx * s + dy * c) * v, life: 0.22 + Math.random() * 0.12, max: 0.34, r: (1.6 + Math.random() * 1.8) * u });
+    const u = this.scene.L.u, a = (Math.random() - 0.5) * 0.3, c = Math.cos(a), s = Math.sin(a), v = (30 + Math.random() * 30) * u;
+    this.parts.push({ kind: 'flame', x, y, vx: (dx * c - dy * s) * v, vy: (dx * s + dy * c) * v, life: 0.1 + Math.random() * 0.08, max: 0.18, r: (0.6 + Math.random() * 0.5) * u });
   }
 
   /** Fumée de pneus : 3 volutes douces qui gonflent, ralentissent et se dissipent (dx, dy = direction vers l'arrière). */
@@ -84,7 +84,8 @@ export class Juice {
         this.g.fillStyle(p.color, Math.min(1, p.life / 0.2)).fillRect(p.x - w, p.y - p.r * 0.6, 2 * w, p.r * 1.2);
       } else if (p.kind === 'flame') {
         const k = p.life / p.max;
-        this.g.fillStyle(k > 0.6 ? 0xfff1a8 : k > 0.3 ? 0xffb020 : 0xff5a1f, k).fillCircle(p.x, p.y, p.r * (0.5 + k));
+        this.g.fillStyle(0xff5a1f, 0.5 * k).fillCircle(p.x, p.y, p.r * (0.8 + k)); // flamme d'échappement : bord orange, cœur clair
+        this.g.fillStyle(k > 0.5 ? 0xfff1a8 : 0xffb020, k).fillCircle(p.x, p.y, p.r * 0.5 * (0.5 + k));
       } else {
         const k = p.life / p.max;
         // fumée : bord doux (4 disques empilés de plus en plus petits), gonfle en ralentissant, s'efface
