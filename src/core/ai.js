@@ -16,7 +16,11 @@ export function rivalOrders(r) {
   if (r.t < 3) return out;
   for (const c of r.cars) { // arrêts au stand prévus
     if (!c.plan || !running(c) || c.pit || c.pitReq || c.pits) continue;
-    if (c.plan.stopTread && c.tread < c.plan.stopTread && r.total - c.s > cfg.LAP * 0.9) out.push({ car: c.id, kind: 'pit', tire: c.plan.next });
+    if (c.plan.stopTread && c.tire !== 'wet' && c.tread < c.plan.stopTread && r.total - c.s > cfg.LAP * 0.9) out.push({ car: c.id, kind: 'pit', tire: c.plan.next });
+  }
+  if (r.rain?.said) for (const c of r.cars) { // pluie : les rivaux passent en pneus Pluie, chacun à son moment
+    if (!c.plan || !running(c) || c.pit || c.pitReq || c.tire === 'wet' || r.total - c.s < cfg.LAP * 0.8) continue;
+    if ((r.wet || 0) > 0.15 + (c.id % 3) * 0.25 && r.rng() < 0.03) out.push({ car: c.id, kind: 'pit', tire: 'wet' });
   }
   for (let team = 1; team < cfg.TEAMS; team++) {
     // réflexe : une voiture attaquée par une autre écurie se défend (si l'écurie a l'énergie)

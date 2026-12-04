@@ -7,6 +7,7 @@ export const EVENTS = [
   { id: 'wide', name: 'Piste large', desc: 'On double 50 % plus facilement.', apply: (r) => { r.passMul = r.passMul.map((v) => v * 1.5); } },
   { id: 'sprint', name: 'Sprint', desc: '3 tours seulement : pas le temps de traîner.', apply: (r) => { r.total = r.cfg.LAP * 3; } },
   { id: 'endurance', name: 'Endurance', desc: '7 tours : pneus et moteurs vont souffrir.', apply: (r) => { r.total = r.cfg.LAP * 7; } },
+  { id: 'rain', name: 'Pluie annoncée', desc: 'Une averse en pleine course : passe en pneus Pluie.', apply: (r) => { r.rain = { at: r.total * (0.3 + r.rng() * 0.25) }; } },
   { id: 'reverse', name: 'Grille inversée', desc: 'L’ordre de départ est retourné.', apply: (r) => {
     const byPos = [...r.cars].sort((a, b) => b.s - a.s), places = byPos.map((c) => c.s);
     byPos.reverse().forEach((c, i) => { c.s = places[i]; });

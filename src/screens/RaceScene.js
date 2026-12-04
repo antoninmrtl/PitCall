@@ -328,6 +328,10 @@ export class RaceScene extends Phaser.Scene {
       this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, e.out ? 'Accident !' : 'Tête-à-queue', UI.redCss, 18, 700);
       this.juice.trauma = Math.min(1, this.juice.trauma + (mine ? 0.35 : 0.15));
       if (mine) sfx.lostSound();
+    } else if (e.type === 'rainSoon') {
+      sfx.denySound(); this.hud.flashCamera('Pluie dans 15 s', 6000);
+    } else if (e.type === 'rainStart') {
+      this.hud.flashCamera('Il pleut', 3000);
     } else if (e.type === 'yellow') {
       sfx.lightBeep?.();
     } else if (e.type === 'scStart') {

@@ -49,6 +49,7 @@ export const TIRES = {
   soft: { name: 'Tendre', short: 'T', grip: 0.045, life: 34, color: 0xff3b30 },
   medium: { name: 'Médium', short: 'M', grip: 0.02, life: 58, color: 0xffcc00 },
   hard: { name: 'Dure', short: 'D', grip: -0.025, life: 88, color: 0xf2f2f2 },
+  wet: { name: 'Pluie', short: 'P', grip: -0.06, life: 64, color: 0x2e9bff, wet: true }, // seulement si la pluie est annoncée
 };
 
 // Améliorations du garage : par niveau.

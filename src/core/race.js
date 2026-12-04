@@ -158,6 +158,7 @@ export function step(r, dt) {
     if (nearEnd || (r.t >= r.sc.until && ((r.sc.caught && r.t >= r.sc.caught + 4) || r.t >= r.sc.until + 18))) { r.sc = null; ev.push({ type: 'scEnd' }); }
   }
   stepSafetyCar(r, dt);
+  stepRain(r, ev, dt);
   if (r.yellow && (r.t >= r.yellow.until || r.sc)) { r.yellow = null; ev.push({ type: 'yellowEnd' }); }
   for (let i = 0; i < cfg.TEAMS; i++) r.energy[i] = Math.min(r.energyMax[i], r.energy[i] + r.regen[i] * dt);
   for (const o of rivalOrders(r)) {
@@ -173,19 +174,20 @@ export function step(r, dt) {
     const eco = r.t < c.ecoUntil, atk = r.t < c.attackUntil;
     c.form = clamp(c.form + (rng() * 2 - 1) * 0.6 * dt, -1, 1); // forme qui varie doucement
     // température des pneus : la tendre chauffe vite, la dure lentement ; froids = peu d'adhérence, trop chauds = usure
-    const tT = r.sc ? 0.4 : atk ? 1.1 : eco ? 0.55 : 0.72;
+    const wetT = !!tire.wet, rainK = r.wet || 0;
+    const tT = (r.sc ? 0.4 : atk ? 1.1 : eco ? 0.55 : 0.72) - (wetT ? 0 : 0.2 * rainK);
     c.temp += (tT - c.temp) * Math.min(1, (TIRE_WARM[c.tire] ?? 0.07) * dt * (tT > c.temp ? 1 : 0.6));
     const hot = Math.max(0, c.temp - 0.85), cold = Math.max(0, 0.5 - c.temp);
-    c.tread = Math.max(0, c.tread - (0.7 / tire.life) * dt * (atk ? cfg.ATTACK_WEAR : 1) * (eco ? cfg.ECO_WEAR : 1) * (TRAITS[c.id] === 'smooth' ? 0.85 : 1) * (1 + hot * 4));
+    c.tread = Math.max(0, c.tread - (0.7 / tire.life) * dt * (atk ? cfg.ATTACK_WEAR : 1) * (eco ? cfg.ECO_WEAR : 1) * (TRAITS[c.id] === 'smooth' ? 0.85 : 1) * (1 + hot * 4) * (wetT ? 1 + (1 - rainK) * 1.5 : 1)); // pneus pluie sur le sec : ils fondent
     c.heat = Math.max(0, c.heat - cfg.HEAT_DECAY * dt * (eco ? cfg.ECO_COOL : 1));
     if (eco) r.energy[c.team] = Math.min(r.energyMax[c.team], r.energy[c.team] + cfg.ECO_REGEN * dt);
-    let k = 1 + c.form * cfg.NOISE + tire.grip;
+    let k = 1 + c.form * cfg.NOISE + tire.grip + (wetT ? 0.09 : -0.1) * rainK; // pluie : les pneus Pluie gagnent, les autres glissent
     if (c.tread < cfg.WORN) k -= ((cfg.WORN - c.tread) / cfg.WORN) * cfg.WORN_MALUS;
     // crevaison : sous 12 % de gomme, le risque grimpe vite. La voiture boite jusqu'au stand (arrêt forcé).
     const PA = cfg.PUNCTURE_AT ?? 0.12;
     if (!c.puncture && c.tread < PA && rng() < ((PA - c.tread) / PA) * (cfg.PUNCTURE_RATE ?? 0.35) * dt) {
       c.puncture = true; c.attackUntil = 0;
-      if (!c.pitReq && pitPossible(r, c)) c.pitReq = c.tire === 'hard' ? 'hard' : 'medium';
+      if (!c.pitReq && pitPossible(r, c)) c.pitReq = (r.wet || 0) > 0.3 ? 'wet' : c.tire === 'hard' ? 'hard' : 'medium';
       ev.push({ type: 'puncture', car: c.id });
       incident(r, ev, false, 0.5); // une crevaison seule ne fait pas sortir la voiture de sécurité
       yellow(r, ev, c.s);
@@ -194,7 +196,7 @@ export function step(r, dt) {
     const tempLoss = Math.max(0, 0.5 - c.temp) * 0.1 + Math.max(0, c.temp - 0.85) * 0.25;
     k -= tempLoss;
     // adhérence : compte surtout en virage (gomme, usure, crevaison)
-    c.grip = tire.grip - (c.tread < cfg.WORN ? ((cfg.WORN - c.tread) / cfg.WORN) * cfg.WORN_MALUS : 0) - (c.puncture ? 0.15 : 0) - tempLoss;
+    c.grip = tire.grip - (c.tread < cfg.WORN ? ((cfg.WORN - c.tread) / cfg.WORN) * cfg.WORN_MALUS : 0) - (c.puncture ? 0.15 : 0) - tempLoss - (wetT ? 0 : 0.12 * rainK);
     const ahead = onTrack[i - 1];
     c.ahead = ahead || null;
     if (ahead && ahead.s - c.s < cfg.SLIP_RANGE) k += cfg.SLIP_BONUS;
@@ -309,7 +311,7 @@ export function step(r, dt) {
     // roue contre roue : petit risque d'accrochage, plus fort en attaque et en plein virage
     if (crippled && !blocked && gap < cfg.MIN_GAP + 4 && b.duel == null && r.t > (b.spin || 0)) { b.duel = f.id; b.duelUntil = r.t + 3.5; ev.push({ type: 'duel', car: b.id, over: f.id }); continue; }
     if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked && r.t > (b.spin || 0) && r.t > 5) {
-      const risk = (cfg.CRASH_RATE ?? 0.011) * (r.t < b.attackUntil ? 2.2 : 1) * (passZone(r, b.s) < 0.8 ? 2 : 0.6);
+      const risk = (cfg.CRASH_RATE ?? 0.011) * (r.t < b.attackUntil ? 2.2 : 1) * (passZone(r, b.s) < 0.8 ? 2 : 0.6) * (TIRES[b.tire]?.wet ? 1 : 1 + 1.5 * (r.wet || 0));
       if (rng() < risk * dt) crash(r, b, f, ev);
     }
     if (gap > cfg.MIN_GAP + 8 || blocked || b.want <= f.want) b.pass = Math.max(0, b.pass - dt * (b.want <= f.want ? 1.5 : 4));
@@ -404,4 +406,12 @@ function yellow(r, ev, s) {
   r.yellow = { sec, until: r.t + 8 };
   for (const c of r.cars) if (yellowAt(r, c.s)) { c.attackUntil = 0; c.duel = null; }
   ev.push({ type: 'yellow', sec });
+}
+
+/** Pluie annoncée (carte d'événement) : annonce ~15 s avant, puis l'averse s'installe en 12 s jusqu'à l'arrivée. */
+function stepRain(r, ev, dt) {
+  const R = r.rain; if (!R) return;
+  const lead = Math.max(...r.cars.filter(running).map((c) => c.s), 0);
+  if (!R.said && lead >= R.at - 15 * 38) { R.said = true; ev.push({ type: 'rainSoon' }); }
+  if (lead >= R.at) { if (!R.started) { R.started = true; ev.push({ type: 'rainStart' }); } r.wet = Math.min(1, (r.wet || 0) + dt / 12); }
 }

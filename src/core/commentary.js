@@ -22,10 +22,12 @@ export function comment(e, r, rng = Math.random) {
   else if (e.type === 'scEnd') text = 'Neutralisation terminée, ça repart !';
   else if (e.type === 'bestLap') text = `Meilleur tour pour ${A} : ${fmt(e.time)} s`;
   else if (e.type === 'sector' && mine) text = `${A} : secteur ${e.i + 1} en violet, ${fmt(e.time)} s`;
+  else if (e.type === 'rainSoon') text = 'La pluie arrive dans 15 s : pneus Pluie au stand ?';
+  else if (e.type === 'rainStart') text = 'Il pleut ! La piste devient glissante';
   else if (e.type === 'yellow') text = `Drapeaux jaunes secteur ${e.sec + 1} : interdit de doubler`;
   else if (e.type === 'yellowEnd') text = 'Fin des drapeaux jaunes';
   else if (e.type === 'lastLap') text = 'Dernier tour !';
   else if (e.type === 'pitIn' && !mine) text = `${A} rentre au stand`;
   else if (e.type === 'finish' && e.place === 1) text = `${A} remporte la course !`;
-  return text ? { text, mine } : null;
+  return text ? { text, mine: mine || e.type.startsWith('rain') } : null;
 }

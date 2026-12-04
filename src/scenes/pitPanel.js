@@ -19,7 +19,8 @@ export class PitPanel {
     this.scene = scene; this.slot = slot; this.auto = auto; this.layer = new Layer();
     this.car = r.cars.find((c) => c.team === PLAYER && c.slot === slot);
     const c = this.car;
-    this.sel = c.pit?.compound || c.pitReq || (c.tire === 'soft' ? 'medium' : 'soft');
+    const keys = !r.rain?.said ? KEYS : compact ? ['medium', 'hard', 'wet'] : [...KEYS, 'wet']; // pneus Pluie dès l'annonce (petite carte : sans la Tendre)
+    this.sel = c.pit?.compound || c.pitReq || (r.rain?.said && c.tire !== 'wet' ? 'wet' : c.tire === 'soft' ? 'medium' : 'soft');
     const add = (o) => this.layer.add(o), pad = 12 * u;
     const bg = add(scene.add.graphics().setDepth(14));
     card(bg, A.x, A.y, A.w, A.h, u, 14);
@@ -37,9 +38,9 @@ export class PitPanel {
     this.stateT = add(text(scene, A.x + pad + 20 * u, A.y + pad + 46 * u, '', 13, UI.softCss, [0, 0.5]).setDepth(15));
     this.stateY = A.y + pad + 46 * u;
     // trois gommes
-    const gapT = compact ? 4 * u : 6 * u, tw = (A.w - 2 * pad - 2 * gapT) / 3, ty = A.y + pad + 62 * u;
+    const gapT = compact ? 4 * u : 6 * u, tw = (A.w - 2 * pad - (keys.length - 1) * gapT) / keys.length, ty = A.y + pad + 62 * u;
     const th = Math.max(34 * u, Math.min(62 * u, A.h - (ty - A.y) - 44 * u - 2 * pad - 6 * u)); // jamais sous le bouton principal
-    this.tiles = KEYS.map((key, i) => {
+    this.tiles = keys.map((key, i) => {
       const t = TIRES[key], x = A.x + pad + i * (tw + gapT);
       const nm = add(text(scene, x + tw / 2, ty + th * (compact ? 0.68 : 0.56), t.name, compact ? 12 : 14, UI.inkCss, [0.5, 0.5]).setDepth(16));
       if (nm.width > tw - 4 * u) nm.setText(t.name.slice(0, 3) + '.');

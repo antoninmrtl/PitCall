@@ -8,6 +8,7 @@ import { makeCarTexturesGT, carTexHeight } from './cars.js'; // anciens visuels 
 import { geometry, bake, drawWorld } from './world/index.js';
 import { fitTrack } from './layout.js';
 import { text } from './ui.js';
+import { TIRES } from '../core/config.js';
 
 const mod = (a, n) => ((a % n) + n) % n;
 const HI = 5; // textures dessinées 5 fois plus fines : nettes même caméra collée à la voiture (stand)
@@ -65,6 +66,9 @@ export class RaceView {
     this.flagG = scene.add.graphics().setDepth(5);
     this.sc = scene.add.image(0, 0, 'carSC').setDepth(6).setVisible(false);
     scene.inTrack = false;
+    // pluie : voile gris-bleu et gouttes, dessinés à l'écran (au-dessus du circuit, sous l'interface)
+    this.rainVeil = scene.add.rectangle(B.x, B.y, B.w, B.h, 0x2a3445, 1).setOrigin(0).setDepth(1).setAlpha(0);
+    this.rainG = scene.add.graphics().setDepth(1); this.drops = [];
   }
 
   /** Crée les sprites pour une course (6 voitures). */
@@ -173,6 +177,7 @@ export class RaceView {
       this.nightK = x * x * (3 - 2 * x); this.night.setAlpha(0.58 * this.nightK);
     }
     this.drawMarshals(time);
+    this.drawRain(dt);
     for (const c of r.cars) { // retard d'affichage et file (côté) de chaque voiture
       const sp = this.sprites[c.id], jump = c.s - sp.prevS - c.v * dt;
       if (Math.abs(jump) > 0.8) sp.lag += jump;
@@ -220,6 +225,7 @@ export class RaceView {
       if (c.pit?.phase === 'stop') this.drawCrew(c, p, dx, dy, time);
       if (c.out && Math.random() < 0.3) juice.puff(p.x, p.y);
       if (c.puncture && !c.pit && Math.random() < 0.35) juice.puff(back.x, back.y); // pneu crevé : fumée et étincelles
+      if ((r.wet || 0) > 0.2 && !c.pit && c.v > 15 && Math.random() < 0.45 * r.wet) juice.puff(back.x, back.y, -dx * 0.6, -dy * 0.6); // gerbe d'eau derrière la voiture
       // gros freinage : petite fumée de pneus
       const dv = dt > 0 ? (c.v - (sp.vPrev ?? c.v)) / dt : 0; sp.vPrev = c.v;
       sp.brake = (sp.brake || 0) + ((dv < -4 && !c.out ? 1 : 0) - (sp.brake || 0)) * Math.min(1, dt * 12);
@@ -262,7 +268,7 @@ export class RaceView {
       const wheel = pt(f, s * 0.22), man = pt(f, s * 0.42), tyre = pt(f + 0.18, s * 0.5), hoseTo = pt(f - 0.1, 1.6);
       // pneu neuf posé à côté (liseré de la couleur du mélange)
       g.fillStyle(0x0d0e10, 1).fillCircle(tyre.x, tyre.y, 3.2 * k);
-      g.lineStyle(1 * k, (c.pit.compound === 'soft' ? 0xff3b30 : c.pit.compound === 'hard' ? 0xf2f2f2 : 0xffcc00), 1).strokeCircle(tyre.x, tyre.y, 2.1 * k);
+      g.lineStyle(1 * k, (TIRES[c.pit.compound]?.color ?? 0xffcc00), 1).strokeCircle(tyre.x, tyre.y, 2.1 * k);
       // tuyau d'air (courbe vers le garage)
       g.lineStyle(0.9 * k, s > 0 ? 0xff3b30 : 0xffd23f, 0.9).beginPath().moveTo(man.x, man.y);
       for (let t = 0.2; t <= 1.001; t += 0.2) { const mx = man.x + (hoseTo.x - man.x) * t + nx * Math.sin(t * Math.PI) * 4 * k * -s, my = man.y + (hoseTo.y - man.y) * t + ny * Math.sin(t * Math.PI) * 4 * k * -s; g.lineTo(mx, my); }
@@ -280,6 +286,22 @@ export class RaceView {
   }
 
   /** Commissaires : drapeau jaune agité près d'un incident ou sous voiture de sécurité, vert juste après. */
+  /** Averse : gouttes obliques qui tombent dans le cadre du circuit (écran), voile qui assombrit la piste. */
+  drawRain(dt) {
+    const w = this.race.wet || 0, B = this.scene.L.track, u = this.scene.L.u, g = this.rainG;
+    this.rainVeil.setAlpha(0.22 * w); g.clear();
+    if (w <= 0) return;
+    const want = Math.round(140 * w * (B.w * B.h) / (400 * 700 * u * u));
+    while (this.drops.length < Math.min(260, want)) this.drops.push({ x: B.x + Math.random() * B.w, y: B.y + Math.random() * B.h, v: 0.8 + Math.random() * 0.5 });
+    for (const d of this.drops) {
+      d.y += 900 * u * d.v * dt; d.x += 180 * u * d.v * dt;
+      if (d.y > B.y + B.h || d.x > B.x + B.w) { d.y = B.y - Math.random() * 40 * u; d.x = B.x + Math.random() * B.w * 1.1 - B.w * 0.1; }
+      if (d.x < B.x || d.y < B.y) continue;
+      const l = 9 * u * d.v, x2 = Math.min(B.x + B.w, d.x + l * 0.2), y2 = Math.min(B.y + B.h, d.y + l);
+      g.lineStyle(1 * u, 0xdce8f5, 0.35 * w).lineBetween(d.x, d.y, x2, y2);
+    }
+  }
+
   drawMarshals(time) {
     const r = this.race, g = this.flagG, u = this.scene.L.u, LAP = r.cfg.LAP;
     g.clear();
