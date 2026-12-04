@@ -120,6 +120,33 @@ export function drawBuildings(g, G) {
 }
 
 /** Parkings : jusqu'à deux, dans les plus grands espaces libres ; places peintes, voitures garées. */
+/** Lac dans l'espace libre le plus grand (circuits avec style.lake) : rive sableuse, eau en dégradé, reflets, roseaux. */
+export function drawLake(g, G) {
+  if (!G.track.style?.lake) return;
+  const { box, W, u, pts, n } = G, rng = seeded(71);
+  const pitDist = (x, y) => { let d = Infinity; for (let j = 0; j < n; j += 3) if (G.pitZone(j)) d = Math.min(d, Math.hypot(pts[j].x - x, pts[j].y - y)); return d; };
+  let best = null;
+  for (let k = 0; k < 900; k++) {
+    const x = box.x + rng() * box.w, y = box.y + 50 * u + rng() * (box.h - 50 * u), d = Math.min(G.trackDist(x, y) - W * 1.7, x - box.x, box.x + box.w - x, y - box.y - 40 * u, box.y + box.h - y, pitDist(x, y) - W * 6);
+    if (!best || d > best.d) best = { x, y, d };
+  }
+  if (!best || best.d < 14 * u) return;
+  const R = Math.min(best.d, 90 * u), N = 40, ph = [rng() * 6, rng() * 6, rng() * 6];
+  const ring = (s) => Array.from({ length: N }, (_, i) => { const a = (i / N) * 6.283, r = R * s * (0.82 + 0.1 * Math.sin(2 * a + ph[0]) + 0.06 * Math.sin(3 * a + ph[1]) + 0.04 * Math.sin(5 * a + ph[2])); return { x: best.x + Math.cos(a) * r * 1.25, y: best.y + Math.sin(a) * r * 0.85 }; });
+  g.fillStyle(0xcdbb8a, 1).fillPoints(ring(1.06), true);
+  const deep = [0x3f8fb0, 0x3784a6, 0x2f7899, 0x296d8d, 0x23627f];
+  deep.forEach((c, i) => g.fillStyle(c, 1).fillPoints(ring(1 - i * 0.16), true));
+  for (let k = 0; k < 26; k++) { // reflets du ciel
+    const a = rng() * 6.283, d = Math.sqrt(rng()) * R * 0.7, x = best.x + Math.cos(a) * d * 1.2, y = best.y + Math.sin(a) * d * 0.8, l = (3 + rng() * 7) * u;
+    g.lineStyle(0.5 * u, 0xd8f0ff, 0.25 + rng() * 0.25).lineBetween(x - l / 2, y, x + l / 2, y);
+  }
+  for (let k = 0; k < 60; k++) { // roseaux sur la rive
+    const p = ring(1.0)[Math.floor(rng() * N)], h = (1.5 + rng() * 2.5) * u;
+    g.lineStyle(0.35 * u, rng() < 0.5 ? 0x3d6b2a : 0x557d34, 1).lineBetween(p.x, p.y, p.x + (rng() - 0.5) * u, p.y - h);
+  }
+  G.reserve(best.x, best.y, R * 1.3);
+}
+
 export function drawParkings(g, G) {
   const { box, M, W } = G, rng = seeded(41), lots = [];
   const lw = 34 * M, lh = 20 * M;

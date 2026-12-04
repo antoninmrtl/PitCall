@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Outil : aperçu de tous les circuits (largeur réelle, stands en orange). Ouvrir via le serveur local : /tools/tracks.html -->
+<meta charset="utf-8">
+<title>Circuits</title>
+<style>body{margin:0;background:#222;display:flex;flex-wrap:wrap;gap:8px;padding:8px;font:12px sans-serif;color:#eee}figure{margin:0}canvas{background:#3d6b35}</style>
+<script type="module">
+import { TRACK_IDS, buildTrack, trackWidths } from '../src/core/track.js';
+for (const id of TRACK_IDS) {
+  const t = buildTrack(id), w = trackWidths(t), S = 150, cv = document.createElement('canvas');
+  cv.width = cv.height = S; const g = cv.getContext('2d');
+  const seg = (i, c, lw) => { const a = t.pts[i], b = t.pts[(i + 1) % t.n]; g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(a[0] * S, a[1] * S); g.lineTo(b[0] * S, b[1] * S); g.stroke(); };
+  g.lineCap = 'round';
+  for (let i = 0; i < t.n; i++) seg(i, '#ddd', 0.095 * S * w[i] + 3);
+  for (let i = 0; i < t.n; i++) seg(i, i < 50 || i > t.n - 50 ? '#c9803c' : '#555', 0.095 * S * w[i]);
+  g.fillStyle = '#fff'; g.fillRect(t.pts[0][0] * S - 8, t.pts[0][1] * S, 16, 2);
+  const f = document.createElement('figure'); f.append(cv, Object.assign(document.createElement('figcaption'), { textContent: `${id} · ${t.name}` }));
+  document.body.append(f);
+}
+</script>

@@ -13,10 +13,18 @@ export const TRACKS = {
     style: { grass: [0xa3b85a, 0x98ae50], curb: [0xe2483b, 0xffffff], sand: 0xd9c08a } },
   anneau: { name: 'Anneau Nord', desc: 'Très rapide, vibreurs bleus et jaunes', pts: [[0.14, 0.58], [0.14, 0.3], [0.26, 0.1], [0.52, 0.08], [0.78, 0.12], [0.9, 0.34], [0.8, 0.56], [0.9, 0.78], [0.72, 0.94], [0.4, 0.94], [0.2, 0.9], [0.14, 0.78]],
     style: { grass: [0x6fbf86, 0x64b47b], curb: [0x2e6bff, 0xffd23f], sand: 0xe6d3a3 } },
+  baie: { name: 'Baie des Pins', desc: 'Longue ligne droite, épingle au bout', pts: [[0.14, 0.58], [0.14, 0.2], [0.26, 0.09], [0.6, 0.09], [0.84, 0.1], [0.92, 0.2], [0.84, 0.31], [0.6, 0.33], [0.46, 0.42], [0.52, 0.56], [0.8, 0.6], [0.9, 0.74], [0.8, 0.9], [0.5, 0.9], [0.24, 0.9], [0.14, 0.8]],
+    style: { grass: [0x78c26a, 0x6db85f], curb: [0xe2483b, 0xffffff], sand: 0xeedcae } },
+  rivelle: { name: 'Rivelle', desc: 'S rapides enchaînés', pts: [[0.14, 0.58], [0.14, 0.26], [0.24, 0.1], [0.36, 0.26], [0.48, 0.08], [0.6, 0.26], [0.72, 0.08], [0.88, 0.16], [0.9, 0.4], [0.74, 0.52], [0.88, 0.7], [0.8, 0.9], [0.56, 0.8], [0.36, 0.92], [0.14, 0.8]],
+    style: { grass: [0x8cc35e, 0x82b955], curb: [0x1f9e6b, 0xffffff], sand: 0xe3cf9a } },
+  quais: { name: 'Quais de Lune', desc: 'En ville : virages à angle droit', pts: [[0.14, 0.58], [0.14, 0.14], [0.4, 0.12], [0.42, 0.36], [0.64, 0.36], [0.66, 0.1], [0.9, 0.12], [0.9, 0.6], [0.7, 0.62], [0.7, 0.9], [0.32, 0.9], [0.2, 0.9], [0.14, 0.8]],
+    style: { grass: [0x6fa86b, 0x669f62], curb: [0xf2f2f2, 0x30343c], sand: 0xd8cfbd } },
+  lac: { name: 'Lac Vert', desc: 'Courbes rapides le long du lac', pts: [[0.14, 0.58], [0.14, 0.3], [0.2, 0.12], [0.42, 0.08], [0.6, 0.2], [0.74, 0.08], [0.9, 0.18], [0.9, 0.44], [0.72, 0.5], [0.56, 0.62], [0.7, 0.74], [0.9, 0.78], [0.84, 0.94], [0.5, 0.94], [0.26, 0.9], [0.14, 0.8]],
+    style: { grass: [0x74c48a, 0x69ba7f], curb: [0xff8a1f, 0xffffff], sand: 0xe8d8a6, lake: true } },
 };
 export const TRACK_IDS = Object.keys(TRACKS);
-/** Circuit de la course n° raceIndex (0..) : un tour du calendrier, décalé chaque saison. */
-export const trackForRace = (raceIndex, year = 1) => TRACK_IDS[(raceIndex + year - 1) % TRACK_IDS.length];
+/** Circuit de la course n° raceIndex (0..) : 5 courses par saison, la saison suivante reprend le calendrier où il s'est arrêté. */
+export const trackForRace = (raceIndex, year = 1) => TRACK_IDS[(raceIndex + (year - 1) * 5) % TRACK_IDS.length];
 const MIN_RADIUS = 0.095;
 
 function catmull(p0, p1, p2, p3, t) {
