@@ -62,13 +62,13 @@ export class CamDirector {
       }
       mode = this.shot;
     }
-    if (this.focusId != null) { follow(r.cars[this.focusId]); tz = 4.6; } // stand : caméra collée à la voiture et à l'équipe
-    else if (mode === 'tv') { const p = this.tvPoint(view, r, anyCar); tx = p.x; ty = p.y; tz = 3.2; }
-    else if (mode === 'fight') { const p = this.tvPoint(view, r, true); tx = p.x; ty = p.y; tz = 2.5; }
-    else if (mode === 'A' || mode === 'B') { follow(mine[mode === 'A' ? 0 : 1]); tz = 3.4; }
-    else if (mode === 'chase') { const sp = follow(mine[0]); tz = 3.4; trot = -(sp.angle + Math.PI / 2); }
-    else if (mode === 'chaseAny') { const sp = follow(r.cars[this.shotCar ?? 0]); tz = 3.2; trot = -(sp.angle + Math.PI / 2); }
-    else if (mode === 'leader') { follow(live[0] || ranked[0]); tz = 3.2; }
+    if (this.focusId != null) { follow(r.cars[this.focusId]); tz = 5.2; } // stand : caméra collée à la voiture et à l'équipe
+    else if (mode === 'tv') { const p = this.tvPoint(view, r, anyCar); tx = p.x; ty = p.y; tz = 4.2; }
+    else if (mode === 'fight') { const p = this.tvPoint(view, r, true); tx = p.x; ty = p.y; tz = 3.3; }
+    else if (mode === 'A' || mode === 'B') { follow(mine[mode === 'A' ? 0 : 1]); tz = 4.4; }
+    else if (mode === 'chase') { const sp = follow(mine[0]); tz = 4.4; trot = -(sp.angle + Math.PI / 2); }
+    else if (mode === 'chaseAny') { const sp = follow(r.cars[this.shotCar ?? 0]); tz = 4.2; trot = -(sp.angle + Math.PI / 2); }
+    else if (mode === 'leader') { follow(live[0] || ranked[0]); tz = 4.2; }
     else if (mode === 'heli') { // au-dessus du peloton, tourne lentement
       const pack = (live.length ? live : ranked).slice(0, 4).map((c) => view.sprites[c.id]);
       tx = pack.reduce((a, p) => a + p.x, 0) / pack.length; ty = pack.reduce((a, p) => a + p.y, 0) / pack.length;
@@ -78,7 +78,7 @@ export class CamDirector {
       const sp = view.sprites[c.id];
       if (!this.spot || this.spotCar !== c.id || Math.hypot(sp.x - this.spot.x, sp.y - this.spot.y) > view.ppm * 55 && this.spotPassed) { this.spot = view.carPos(c, -60); this.spotCar = c.id; this.spotPassed = false; }
       if (Math.hypot(sp.x - this.spot.x, sp.y - this.spot.y) < view.ppm * 12) this.spotPassed = true;
-      tx = this.spot.x + (sp.x - this.spot.x) * 0.45; ty = this.spot.y + (sp.y - this.spot.y) * 0.45; tz = 2.4;
+      tx = this.spot.x + (sp.x - this.spot.x) * 0.45; ty = this.spot.y + (sp.y - this.spot.y) * 0.45; tz = 3.2;
     }
     const k = Math.min(1, dt * 4);
     this.zoom += (tz - this.zoom) * k;
