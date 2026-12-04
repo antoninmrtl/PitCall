@@ -66,7 +66,8 @@ export class RaceHud {
     iconButton(scene, layer, bx, by, 17 * u, ICONS.pause, () => scene.pause());
     const snd = iconButton(scene, layer, bx - 42 * u, by, 17 * u, ICONS.sound(isMuted), () => { setMuted(!isMuted()); snd.redraw(); });
     iconButton(scene, layer, bx - 84 * u, by, 17 * u, ICONS.camera, () => scene.nextCamera());
-    this.topMaxW = L.top.w - 120 * u;
+    const fast = iconButton(scene, layer, bx - 126 * u, by, 17 * u, ICONS.fast(() => scene.speed > 1), () => { scene.toggleSpeed(); fast.redraw(); }); // vitesse x2
+    this.topMaxW = L.top.w - 162 * u;
     // commentateur : une ligne en bas du circuit
     this.sayG = add(scene.add.graphics().setDepth(29));
     this.sayT = add(italic(text(scene, 0, 0, '', 14, '#ffffff', [0, 0.5])).setDepth(30));
@@ -103,6 +104,7 @@ export class RaceHud {
         place: o(italic(text(scene, x + cw - pad, cy + pad + 14 * u, '', 26, UI.inkCss, [1, 0.5])).setDepth(11)),
         gaugeY: cy + pad + 38 * u, secX: x + pad + 32 * u, secY: cy + pad + 10 * u, secW: Math.max(0, cw - 2 * pad - 32 * u - 44 * u),
         hint: o(text(scene, x + pad, cy + pad + 50 * u, '', 13, UI.softCss).setDepth(11)),
+        treadT: o(text(scene, 0, cy + pad + 38 * u, '', 11, UI.softCss, [1, 0.5]).setDepth(11)), // gomme restante en %
       };
       const bh = Math.min(60 * u, (chh - (pad + 72 * u) - pad - 6 * u) / 2), bw = (cw - 2 * pad - 6 * u) / 2;
       const by0 = cy + chh - pad - 2 * bh - 6 * u;
@@ -253,7 +255,8 @@ export class RaceHud {
   gauges(g, C, c, time) {
     const u = this.scene.L.u, cfg = this.scene.cfg, y = C.gaugeY, x = C.x + C.pad, half = (C.w - 2 * C.pad - 8 * u) / 2;
     tireChip(g, x + 6 * u, y, 6 * u, c.tire);
-    const tw = half - 16 * u, tx = x + 16 * u;
+    const tw = half - 16 * u - 30 * u, tx = x + 16 * u;
+    const pct = Math.round(c.tread * 100); if (C.treadT.text !== `${pct} %`) C.treadT.setText(`${pct} %`); C.treadT.setX(tx + tw + 30 * u); setCol(C.treadT, c.tread < cfg.WORN ? '#ff6b61' : UI.softCss);
     g.fillStyle(UI.muted, 1).fillRoundedRect(tx, y - 3 * u, tw, 6 * u, 3 * u);
     g.fillStyle(c.tread < cfg.WORN ? 0xff3b30 : c.tread < 0.5 ? 0xff9500 : 0x8e8e93, 1).fillRoundedRect(tx, y - 3 * u, Math.max(6 * u, tw * c.tread), 6 * u, 3 * u);
     // moteur : petit thermomètre

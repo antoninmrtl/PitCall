@@ -91,6 +91,13 @@ export const ICONS = {
       else { g.beginPath(); g.arc(x + r * 0.05, y, r * 0.25, -0.9, 0.9); g.strokePath(); g.beginPath(); g.arc(x + r * 0.05, y, r * 0.45, -0.9, 0.9); g.strokePath(); }
     };
   },
+  /** Avance rapide : deux triangles, jaunes quand la course va 2 fois plus vite. */
+  fast(isOn) {
+    return (g, x, y, r) => {
+      const c = isOn() ? UI.yellow : UI.ink;
+      g.fillStyle(c, 1).fillTriangle(x - r * 0.46, y - r * 0.32, x - r * 0.46, y + r * 0.32, x - r * 0.02, y).fillTriangle(x - r * 0.02, y - r * 0.32, x - r * 0.02, y + r * 0.32, x + r * 0.42, y);
+    };
+  },
   camera(g, x, y, r) {
     g.fillStyle(UI.ink, 1).fillRoundedRect(x - r * 0.48, y - r * 0.28, r * 0.68, r * 0.56, r * 0.1);
     g.fillTriangle(x + r * 0.22, y, x + r * 0.5, y - r * 0.26, x + r * 0.5, y + r * 0.26);

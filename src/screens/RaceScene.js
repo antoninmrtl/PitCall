@@ -11,7 +11,7 @@ import { G, saveGame } from '../game/state.js';
 import { RaceHud, carHint } from '../scenes/raceHud.js';
 import { PitPanel } from '../scenes/pitPanel.js';
 import { CAMS } from '../scenes/camera.js';
-import { Layer, text, place, fr } from '../scenes/ui.js';
+import { Layer, text, place, fr, italic } from '../scenes/ui.js';
 import { showSheet, header, buttons } from '../scenes/sheet.js';
 import { routeCameras, buildStage, onResize } from '../scenes/stage.js';
 import { TEAMS, UI } from '../scenes/art.js';
@@ -35,6 +35,7 @@ export class RaceScene extends Phaser.Scene {
     applyEvent(this.race, s.event);
     this.rivalId = s.rival?.id ?? null; this.attacks = 0;
     this.grid = Object.fromEntries([...this.race.cars].sort((a, b) => b.s - a.s).map((c, i) => [c.id, i + 1]));
+    this.speed = G.speed || 1; // x2 gardé d'une course à l'autre (pas sauvegardé)
     this.phase = 'lights'; this.lightT = 0; this.lightN = 0; this.paused = false; this.acc = 0;
     // départ : tes voitures attendent ton signal (toucher l'écran quand les feux s'éteignent)
     setLaunch(this.race, PLAYER, Infinity); this.launchDone = false; this.jumped = false; this.lightHold = 0.4 + Math.random() * 1.1;
@@ -46,6 +47,7 @@ export class RaceScene extends Phaser.Scene {
     kb.on('keydown-ESC', () => this.togglePause());
     kb.on('keydown-M', () => sfx.setMuted(!sfx.isMuted()));
     kb.on('keydown-C', () => this.nextCamera());
+    kb.on('keydown-F', () => this.toggleSpeed());
     kb.on('keydown-ENTER', () => this.primary?.());
     this.input.on('pointerdown', (p, over) => { sfx.unlockAudio(); if (!over?.length) this.launchTap(); }); // un bouton touché n'est pas un départ
     kb.on('keydown-SPACE', () => this.launchTap());
@@ -70,6 +72,7 @@ export class RaceScene extends Phaser.Scene {
     if (ev && this.phase === 'lights') this.hud.flashCamera(ev.name, 4500);
   }
 
+  toggleSpeed() { this.speed = G.speed = this.speed > 1 ? 1 : 2; this.hud.flashCamera(this.speed > 1 ? 'Vitesse x2' : 'Vitesse normale'); }
   nextCamera() {
     const i = CAMS.findIndex((c) => c.id === this.director.mode), c = CAMS[(i + 1) % CAMS.length];
     this.director.mode = this.camMode = c.id; store.saveCamera(c.id);
@@ -187,7 +190,7 @@ export class RaceScene extends Phaser.Scene {
     const realDt = Math.min(0.05, delta / 1000), r = this.race;
     if (!this.paused) {
       if (this.phase === 'lights') this.startLights(realDt);
-      else { this.acc += realDt * this.juice.timeScale(time); let k = 0; while (this.acc >= SUB && k++ < 3) { this.acc -= SUB; this.tick(SUB); } if (this.acc > SUB) this.acc = SUB; }
+      else { this.acc += realDt * this.juice.timeScale(time) * this.speed; let k = 0; while (this.acc >= SUB && k++ < 3 * this.speed) { this.acc -= SUB; this.tick(SUB); } if (this.acc > SUB) this.acc = SUB; }
     }
     this.view.update(time);
     if (this.phase === 'race') this.attackResults();
@@ -211,7 +214,16 @@ export class RaceScene extends Phaser.Scene {
     const rt = this.race.t, launch = rt < 0.3 ? 1.18 : rt < 0.5 ? 1.08 : 1;
     this.launch(rt, launch, rt < 0.3 ? 'Départ parfait !' : rt < 0.5 ? 'Bon départ' : 'Départ lent', rt < 0.5 ? UI.greenCss : UI.softCss);
   }
+  /** Feux éteints : un gros « TOUCHE ! » au centre du circuit, jusqu'au toucher (ou 1 s). */
+  goPrompt() {
+    const T = this.L.track, u = this.L.u;
+    const t = this.hudLayer.add(italic(text(this, T.x + T.w / 2, T.y + T.h * 0.42, 'TOUCHE !', 46, UI.accentCss, [0.5, 0.5])).setDepth(40).setStroke('#0e0f12', 8 * u));
+    t.setScale(0.6); this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.easeOut' });
+    this.goT = t; this.time.delayedCall(1100, () => this.hideGo());
+  }
+  hideGo() { const t = this.goT; this.goT = null; if (t?.active) this.tweens.add({ targets: t, alpha: 0, scale: 1.3, duration: 200, onComplete: () => t.destroy() }); }
   launch(react, mul, label, color) {
+    this.hideGo();
     this.launchDone = true; setLaunch(this.race, PLAYER, react, mul);
     const u = this.L.u;
     for (const c of this.race.cars) if (c.team === PLAYER) { const sp = this.view.sprites[c.id]; this.juice.pop(sp.x, sp.y - 22 * u, c.slot ? '' : label, color, 16, 600); }
@@ -227,6 +239,7 @@ export class RaceScene extends Phaser.Scene {
       if (this.jumped) this.launch(0.9, 0.72, 'Faux départ', UI.redCss); // patinage : pire qu'un départ lent
       this.time.delayedCall(700, () => this.view?.drawLights(-1));
       this.tip('go', 'Tes voitures A et B roulent seules. Toi, tu donnes les ordres.');
+      if (!this.jumped && !this.launchDone) this.goPrompt();
     } else this.view.drawLights(n, false);
   }
 
@@ -250,8 +263,8 @@ export class RaceScene extends Phaser.Scene {
       this.view.dodge(f.id);
       if (b.team === PLAYER && f.team !== PLAYER) {
         sfx.passSound();
-        this.juice.feedback('small', sp(b.id).x, sp(b.id).y, [TEAMS[PLAYER].color, 0xffffff, 0xffcc00]);
-        this.juice.pop(sp(b.id).x, sp(b.id).y - 22 * u, '+1', UI.greenCss, 24);
+        this.juice.feedback(e.place === 1 ? 'medium' : 'small', sp(b.id).x, sp(b.id).y, [TEAMS[PLAYER].color, 0xffffff, 0xffcc00]);
+        this.juice.pop(sp(b.id).x, sp(b.id).y - 22 * u, e.place === 1 ? 'En tête !' : `+1 · ${place(e.place)}`, e.place === 1 ? UI.accentCss : UI.greenCss, e.place === 1 ? 28 : 24);
       } else if (f.team === PLAYER && b.team !== PLAYER) {
         sfx.lostSound();
         this.juice.trauma = Math.min(1, this.juice.trauma + 0.1);
