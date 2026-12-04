@@ -6,6 +6,7 @@ import { TEAMS, UI } from './art.js';
 import { G } from '../game/state.js';
 import { text, card, iconButton, ICONS, fr, place, slant, slantStroke, italic } from './ui.js';
 import { tireChip } from './blocks.js';
+import { TimingTower } from './timingTower.js';
 import { isMuted, setMuted } from '../platform/audio.js';
 
 const ATK = TEAMS[PLAYER].color, DEF = 0x2ba3c4, ECO = 0x34a853, PIT = 0x5e5ce6;
@@ -43,7 +44,8 @@ export function carHint(r, c, ranked = standings(r)) {
   }
   if (!ahead || !running(ahead)) return { text: 'En tête', color: UI.inkCss };
   const gap = (ahead.s - c.s) / Math.max(5, c.v || 30);
-  return { text: `${TEAMS[ahead.team].name} à ${fr(gap)} s`, color: UI.softCss };
+  const who = ahead.team === PLAYER ? `${ahead.slot ? 'B' : 'A'} devant` : TEAMS[ahead.team].name; // ta 2e voiture : A ou B, pas « Toi »
+  return { text: `${who} à ${fr(gap)} s`, color: UI.softCss };
 }
 
 const KINDS = [
@@ -83,6 +85,8 @@ export class RaceHud {
     // cartes A et B côte à côte
     const gap = 8 * u, cw = (P.w - gap) / 2, cy = P.y + eh + gap, chh = Math.min(P.h - eh - gap, 250 * u);
     this.cardArea = { x: P.x, y: cy, w: P.w, h: chh };
+    const ty = cy + chh + gap; // place libre sous les cartes (16:9) : tableau des écarts
+    this.tower = TimingTower.fit(scene, layer, { x: P.x, y: ty, w: P.w, h: P.y + P.h - ty });
     this.cardG = add(scene.add.graphics().setDepth(9));
     this.cards = [0, 1].map((slot) => {
       const x = P.x + slot * (cw + gap), pad = 9 * u, objs = [];
@@ -194,6 +198,7 @@ export class RaceHud {
     this.eVal.setText(String(Math.floor(e)));
     let rx = E.x + E.w - 12 * u;
     for (let t = 2; t >= 1; t--) { const tt = this.rivalT[t - 1]; tt.setText(`${TEAMS[t].name} ${Math.floor(r.energy[t])}`).setX(rx); rx -= tt.width + 10 * u; }
+    this.tower?.update(r, ranked, time);
     if (this.hideSlot === 'all') return;
     // cartes
     for (const c of mine) {
