@@ -284,9 +284,21 @@ export class RaceView {
     const r = this.race, g = this.flagG, u = this.scene.L.u, LAP = r.cfg.LAP;
     g.clear();
     if (r.sc) this.greenUntil = r.t + 3;
+    if (r.yellow) { // drapeaux jaunes : bords du secteur soulignés en jaune clignotant
+      this.greenUntil = r.t + 3;
+      const sec = r.yellow.sec, al = 0.65 + 0.3 * Math.sin(time / 120), tr = this.track;
+      if (this.yellowSec !== sec) { // bords du secteur, calculés une fois
+        this.yellowSec = sec; this.yellowEdges = [[], []];
+        for (let k = 0; k <= 100; k++) {
+          const f = (sec + k / 100) / 3, p = posAt(tr, f), q = this.fit.map(p.x, p.y), W = this.fit.width * widthAt(tr, f) / 2 + 1.5 * u;
+          this.yellowEdges[0].push({ x: q.x + p.nx * W, y: q.y + p.ny * W }); this.yellowEdges[1].push({ x: q.x - p.nx * W, y: q.y - p.ny * W });
+        }
+      }
+      for (const e of this.yellowEdges) g.lineStyle(2.6 * u, 0xffd23f, al).strokePoints(e, false);
+    }
     const near = (m) => r.cars.some((c) => (c.out || c.puncture) && Math.abs(((c.s - m) % LAP + LAP * 1.5) % LAP - LAP / 2) < 70);
     for (const p of this.posts) {
-      const col = r.sc || near(p.m) ? 0xffd23f : r.t < (this.greenUntil || 0) ? 0x34c759 : null;
+      const col = r.sc || near(p.m) || (r.yellow && Math.floor(p.f * 3) === r.yellow.sec) ? 0xffd23f : r.t < (this.greenUntil || 0) ? 0x34c759 : null;
       g.fillStyle(0x1d2230, 1).fillCircle(p.x + 6 * u, p.y + 1 * u, 2.2 * u); // le commissaire
       if (!col) continue;
       const w = Math.sin(time / 90 + p.f * 20) * 3 * u;

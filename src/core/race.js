@@ -9,6 +9,8 @@ export const PLAYER = 0; // l'écurie du joueur
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const mod = (a, n) => ((a % n) + n) % n;
+/** Drapeaux jaunes : le secteur (0..2) de la position s est-il neutralisé ? */
+export const yellowAt = (r, s) => !!r.yellow && Math.floor(mod(s, r.cfg.LAP) / (r.cfg.LAP / 3)) === r.yellow.sec;
 
 /**
  * @param rng   hasard reproductible
@@ -64,6 +66,7 @@ export function order(r, carId, kind) {
   const c = r.cars[carId], cfg = r.cfg;
   if (!c || !running(c) || c.pit || r.over || r.t < c.readyAt) return false;
   if (r.sc && kind !== 'eco') return false; // voiture de sécurité : ni attaque ni défense
+  if (kind === 'attack' && yellowAt(r, c.s)) return false; // drapeaux jaunes : on ne double pas
   const cost = ORDER_COST(cfg, kind, c);
   if (r.energy[c.team] < cost) return false;
   r.energy[c.team] -= cost;
@@ -155,6 +158,7 @@ export function step(r, dt) {
     if (nearEnd || (r.t >= r.sc.until && ((r.sc.caught && r.t >= r.sc.caught + 4) || r.t >= r.sc.until + 18))) { r.sc = null; ev.push({ type: 'scEnd' }); }
   }
   stepSafetyCar(r, dt);
+  if (r.yellow && (r.t >= r.yellow.until || r.sc)) { r.yellow = null; ev.push({ type: 'yellowEnd' }); }
   for (let i = 0; i < cfg.TEAMS; i++) r.energy[i] = Math.min(r.energyMax[i], r.energy[i] + r.regen[i] * dt);
   for (const o of rivalOrders(r)) {
     if (o.kind === 'pit') { if (requestPit(r, o.car, o.tire)) ev.push({ type: 'pitReq', car: o.car, ai: true }); }
@@ -184,6 +188,7 @@ export function step(r, dt) {
       if (!c.pitReq && pitPossible(r, c)) c.pitReq = c.tire === 'hard' ? 'hard' : 'medium';
       ev.push({ type: 'puncture', car: c.id });
       incident(r, ev, false, 0.5); // une crevaison seule ne fait pas sortir la voiture de sécurité
+      yellow(r, ev, c.s);
     }
     if (c.puncture) k -= cfg.PUNCTURE_SLOW ?? 0.4;
     const tempLoss = Math.max(0, 0.5 - c.temp) * 0.1 + Math.max(0, c.temp - 0.85) * 0.25;
@@ -198,6 +203,7 @@ export function step(r, dt) {
     if (eco) k -= cfg.ECO_SLOW;
     c.want = c.base * k;
     if (r.t < (c.hitUntil || 0)) c.want *= 0.8;
+    if (yellowAt(r, c.s)) c.want *= 0.88; // drapeaux jaunes : on lève le pied dans ce secteur
     if (r.t < (c.spin || 0)) c.want = c.base * 0.3; // tête-à-queue : on repart doucement
     if (r.sc) { const a = onTrack[i - 1]; c.want = Math.min(c.want, c.base * (!a || a.s - c.s > cfg.MIN_GAP + 5 ? 0.97 : 0.72)); } // on se regroupe derrière ; le premier rejoint la voiture de sécurité
     // casse moteur : seulement après le voyant (HEAT_WARN < HEAT_RISK)
@@ -205,6 +211,7 @@ export function step(r, dt) {
       c.out = true; c.attackUntil = c.defendUntil = c.ecoUntil = 0; c.pitReq = null;
       ev.push({ type: 'broken', car: c.id });
       incident(r, ev, true);
+      yellow(r, ev, c.s);
     }
   }
   for (const c of r.cars) {
@@ -277,7 +284,7 @@ export function step(r, dt) {
   for (const c of r.cars) {
     if (c.duel == null) continue;
     const o = r.cars[c.duel];
-    if (!running(c) || !running(o) || c.pit || o.pit || r.sc) { c.duel = null; continue; }
+    if (!running(c) || !running(o) || c.pit || o.pit || r.sc || yellowAt(r, c.s)) { c.duel = null; continue; }
     if (c.s > o.s + 1.5) {
       c.duel = null; c.laneUntil = r.t + 1.2; c.pass = 0; o.pass = 0; o.noPassUntil = r.t + cfg.REPASS_DELAY;
       if (c.team !== o.team) c.passes++; // un coéquipier ne compte pas
@@ -296,7 +303,7 @@ export function step(r, dt) {
     const atkB = r.t < b.attackUntil, defF = r.t < f.defendUntil;
     // voiture handicapée devant (crevaison, ou nettement plus lente) : elle ne peut pas fermer la porte, on la passe dès qu'on la rattrape
     const crippled = f.puncture || f.want < b.want * 0.85;
-    const blocked = !!r.sc || (!crippled && ((defF && !atkB) || r.t < (b.noPassUntil || 0))); // la défense arrête tout… sauf une attaque
+    const blocked = !!r.sc || yellowAt(r, b.s) || yellowAt(r, f.s) || (!crippled && ((defF && !atkB) || r.t < (b.noPassUntil || 0))); // la défense arrête tout… sauf une attaque
     if (defF && !atkB && b.duel == null) b.pass = 0; // attaque finie face à une défense : tout est à refaire
     if (gap < cfg.MIN_GAP + 3 && b.want > f.want && !blocked) b.pass += (b.want - f.want) * dt * r.passMul[b.team] * (atkB ? cfg.ATTACK_PASS : 1) * (defF ? (cfg.DEFEND_STOP ?? 0.4) : 1) * passZone(r, b.s);
     // roue contre roue : petit risque d'accrochage, plus fort en attaque et en plein virage
@@ -387,4 +394,14 @@ function crash(r, b, f, ev) {
   if (out) { b.out = true; b.crashed = true; b.pitReq = null; b.ecoUntil = b.defendUntil = 0; }
   ev.push({ type: 'crash', car: b.id, other: f.id, out });
   incident(r, ev, out);
+  yellow(r, ev, b.s);
+}
+
+/** Drapeaux jaunes 8 s dans le secteur de l'incident (si la voiture de sécurité ne sort pas) : on ralentit, on ne double plus. */
+function yellow(r, ev, s) {
+  if (r.sc || r.t < 3 || (r.yellow && r.t < r.yellow.until)) return;
+  const sec = Math.floor(mod(s, r.cfg.LAP) / (r.cfg.LAP / 3));
+  r.yellow = { sec, until: r.t + 8 };
+  for (const c of r.cars) if (yellowAt(r, c.s)) { c.attackUntil = 0; c.duel = null; }
+  ev.push({ type: 'yellow', sec });
 }

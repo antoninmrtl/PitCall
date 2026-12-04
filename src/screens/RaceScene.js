@@ -1,5 +1,6 @@
 // La course : circuit filmé, tableau de bord, panneau du stand, pause. À l'arrivée → écran Podium.
-import { createRace, step, order, PLAYER, ORDER_COST, setLaunch } from '../core/race.js';
+import { createRace, step, order, PLAYER, ORDER_COST, setLaunch, yellowAt } from '../core/race.js';
+import { pickRadio, answerRadio } from '../core/radio.js';
 import { buildTrack, speedProfile, trackForRace } from '../core/track.js';
 import { endRace, raceSetup, DRIVERS } from '../core/season.js';
 import { applyEvent, eventById } from '../core/events.js';
@@ -11,7 +12,7 @@ import { G, saveGame } from '../game/state.js';
 import { RaceHud, carHint } from '../scenes/raceHud.js';
 import { PitPanel } from '../scenes/pitPanel.js';
 import { CAMS } from '../scenes/camera.js';
-import { Layer, text, place, fr, italic } from '../scenes/ui.js';
+import { Layer, text, place, fr, italic, card, button } from '../scenes/ui.js';
 import { showSheet, header, buttons } from '../scenes/sheet.js';
 import { routeCameras, buildStage, onResize } from '../scenes/stage.js';
 import { TEAMS, UI } from '../scenes/art.js';
@@ -40,6 +41,7 @@ export class RaceScene extends Phaser.Scene {
     // départ : tes voitures attendent ton signal (toucher l'écran quand les feux s'éteignent)
     setLaunch(this.race, PLAYER, Infinity); this.launchDone = false; this.jumped = false; this.lightHold = 0.4 + Math.random() * 1.1;
     this.pitSlot = null; this.pitPanel = null;
+    this.radio = null; this.radioAsked = []; this.radioNext = 30 + Math.random() * 12; // radio d'équipe : 1re question vers 30-40 s
     this.camMode = store.loadCamera();
     this.tuto = !store.tutoSeen() && s.raceIndex === 0 && s.year === 1 ? { queue: [], seen: {} } : null;
     const kb = this.input.keyboard;
@@ -68,6 +70,7 @@ export class RaceScene extends Phaser.Scene {
     if (this.pitSlot !== null) this.openPit(this.pitSlot, this.pitAuto);
     if (this.paused) this.showPause(false);
     if (this.phase === 'lights') this.view.drawLights(this.lightN, false);
+    if (this.radio) this.drawRadio();
     const ev = eventById(this.race.event);
     if (ev && this.phase === 'lights') this.hud.flashCamera(ev.name, 4500);
   }
@@ -135,7 +138,7 @@ export class RaceScene extends Phaser.Scene {
       sfx.denySound();
       const need = ORDER_COST(this.cfg, kind, c);
       if (!c.finished && !c.out && r.energy[PLAYER] < need) this.hud.denyEnergy();
-      const why = c.out || c.finished ? null : c.pit ? 'Voiture au stand' : r.sc && kind !== 'eco' ? 'Voiture de sécurité : seulement Éco' : r.t < c.readyAt ? `Ordre possible dans ${fr(c.readyAt - r.t)} s` : r.energy[PLAYER] < need ? `Pas assez d'énergie : il en faut ${need}` : null;
+      const why = c.out || c.finished ? null : c.pit ? 'Voiture au stand' : r.sc && kind !== 'eco' ? 'Voiture de sécurité : seulement Éco' : kind === 'attack' && yellowAt(r, c.s) ? 'Drapeaux jaunes : interdit de doubler' : r.t < c.readyAt ? `Ordre possible dans ${fr(c.readyAt - r.t)} s` : r.energy[PLAYER] < need ? `Pas assez d'énergie : il en faut ${need}` : null;
       if (why) this.hud.say(`${c.slot ? 'B' : 'A'} · ${why}`, true);
     }
   }
@@ -151,6 +154,44 @@ export class RaceScene extends Phaser.Scene {
       const d = k.gap - (a.s - c.s) / Math.max(5, c.v);
       this.juice.pop(sp.x, sp.y - 22 * u, d > 0.05 ? `Écart −${fr(d, 1)} s` : 'Attaque sans effet', d > 0.05 ? UI.greenCss : UI.softCss, 15, 500);
     }
+  }
+
+  // ---------- radio d'équipe ----------
+  radioTick() {
+    const r = this.race;
+    if (this.radio) { if (r.t > this.radio.until) this.radioAnswer(false); return; }
+    if (this.tuto || r.t < this.radioNext) return; // pas pendant la première course (déjà assez de conseils)
+    const q = pickRadio(r, Math.random, this.radioAsked);
+    this.radioNext = r.t + (q ? 40 + Math.random() * 20 : 5);
+    if (!q) return;
+    this.radioAsked.push(q.id); this.radio = { ...q, until: r.t + 7 };
+    sfx.lightBeep?.(); this.drawRadio();
+  }
+  /** Carte radio en bas du circuit : la question de l'ingénieur, Oui / Non, et le temps qui reste. */
+  drawRadio() {
+    this.radioLayer?.destroy();
+    const L = this.L, u = L.u, T = L.track, lay = this.radioLayer = new Layer(), q = this.radio, c = this.race.cars[q.car];
+    const w = Math.min(T.w - 16 * u, 380 * u), x = T.x + (T.w - w) / 2, pad = 10 * u, bh = 40 * u;
+    const kick = lay.add(italic(text(this, x + pad, 0, `Radio · voiture ${c.slot ? 'B' : 'A'}`, 12, UI.accentCss))).setDepth(39);
+    const msg = lay.add(text(this, x + pad, 0, q.text, 14, '#ffffff')).setDepth(39).setWordWrapWidth(w - 2 * pad);
+    const h = pad + kick.height + 2 * u + msg.height + 8 * u + bh + pad + 4 * u, y = T.y + T.h - 44 * u - h;
+    kick.setY(y + pad); msg.setY(y + pad + kick.height + 2 * u);
+    const g = lay.add(this.add.graphics().setDepth(38));
+    card(g, x, y, w, h, u, 14, UI.track);
+    g.fillStyle(TEAMS[PLAYER].color, 1).fillRect(x, y, 4 * u, h);
+    q.box = { x, y, w, h };
+    const by = y + h - pad - 4 * u - bh, bw = (w - 2 * pad - 10 * u) / 2;
+    button(this, lay, { x: x + pad, y: by, w: bw, h: bh, label: 'Oui', kind: 'primary', color: UI.green, size: 16, onTap: () => this.radioAnswer(true) });
+    button(this, lay, { x: x + pad + bw + 10 * u, y: by, w: bw, h: bh, label: 'Non', kind: 'gray', size: 16, onTap: () => this.radioAnswer(false) });
+    this.radioBar = lay.add(this.add.graphics().setDepth(39));
+    for (const o of lay.list) { if (typeof o.alpha !== 'number') continue; const a = o.alpha; o.alpha = 0; this.tweens.add({ targets: o, alpha: a, duration: 180 }); }
+  }
+  radioAnswer(yes) {
+    const q = this.radio; if (!q || (this.paused && yes)) return;
+    this.radio = null; this.radioLayer?.destroy(); this.radioLayer = null; this.radioBar = null;
+    if (!yes) return;
+    const msg = answerRadio(this.race, q, true, Math.random);
+    if (msg) { sfx.coinSound(); this.hud.say(`Radio · ${msg}`, true); } else { sfx.denySound(); this.hud.say('Radio · trop tard', true); }
   }
 
   // ---------- conseils de la première course ----------
@@ -198,6 +239,7 @@ export class RaceScene extends Phaser.Scene {
     this.director.focusId = pc && (pc.pit || pc.pitReq) ? pc.id : null;
     this.director.update(realDt, this.view, r, this.juice.shake, false);
     this.hud.update(time);
+    if (this.radio && this.radioBar?.active) { const R = this.radio.box, k = Math.max(0, (this.radio.until - r.t) / 7); this.radioBar.clear().fillStyle(UI.yellow, 1).fillRect(R.x + 10 * this.L.u, R.y + R.h - 5 * this.L.u, (R.w - 20 * this.L.u) * k, 2.5 * this.L.u); }
     this.pitPanel?.update(time);
     this.juice.update(this.paused ? 0 : realDt);
     if (!this.paused && this.phase === 'race') {
@@ -250,6 +292,7 @@ export class RaceScene extends Phaser.Scene {
     const evs = step(r, dt);
     if (this.tuto) this.tutoWatch();
     for (const e of evs) this.onEvent(e);
+    this.radioTick();
   }
 
   onEvent(e) {
@@ -285,6 +328,8 @@ export class RaceScene extends Phaser.Scene {
       this.juice.pop(sp(c.id).x, sp(c.id).y - 22 * u, e.out ? 'Accident !' : 'Tête-à-queue', UI.redCss, 18, 700);
       this.juice.trauma = Math.min(1, this.juice.trauma + (mine ? 0.35 : 0.15));
       if (mine) sfx.lostSound();
+    } else if (e.type === 'yellow') {
+      sfx.lightBeep?.();
     } else if (e.type === 'scStart') {
       sfx.denySound(); this.juice.trauma = Math.min(1, this.juice.trauma + 0.15);
     } else if (e.type === 'scEnd') {
