@@ -118,7 +118,8 @@ export function choiceRows(scene, layer, label, items, selected, onPick) {
         if (i > 0) g.fillStyle(UI.sep, 1).fillRect(x + 14 * u, ty, w - 14 * u, Math.max(1, 0.6 * u));
         if (on) g.fillStyle(UI.blue, 0.07).fillRect(x, ty + (i ? 0 : 6 * u), w, rh * u - (i ? 0 : 6 * u));
         layer.add(text(scene, x + 14 * u, ty + 9 * u, it.title, 16, UI.inkCss).setDepth(3));
-        layer.add(text(scene, x + 14 * u, ty + 32 * u, it.desc, 13, UI.softCss).setDepth(3).setWordWrapWidth(w - 90 * u));
+        const d = layer.add(text(scene, x + 14 * u, ty + 32 * u, it.desc, 13, UI.softCss).setDepth(3)), dw = w - 90 * u; // une seule ligne : rangées jamais collées
+        if (d.width > dw) { d.setFontSize(Math.round(12 * u)); let str = it.desc; while (d.width > dw && str.length > 4) { str = str.slice(0, -2); d.setText(str.trimEnd() + '…'); } }
         if (it.right) layer.add(text(scene, x + w - 44 * u, ty + (rh / 2) * u, it.right, 15, UI.greenCss, [1, 0.5]).setDepth(3));
         const cx = x + w - 22 * u, cy = ty + (rh / 2) * u;
         if (on) { g.fillStyle(UI.blue, 1).fillCircle(cx, cy, 11 * u); g.lineStyle(2.4 * u, 0xffffff, 1).beginPath().moveTo(cx - 5 * u, cy).lineTo(cx - 1 * u, cy + 4 * u).lineTo(cx + 5 * u, cy - 4 * u).strokePath(); }
@@ -164,7 +165,7 @@ export function segmented(scene, layer, tabs, active, onTab) {
       slant(g.fillStyle(0x767680, 0.12), x, y, w, h, 10 * u);
       tabs.forEach((t, i) => {
         const tx = x + 2 * u + i * tw;
-        if (i === active) { slant(g.fillStyle(0x000000, 0.08), tx, y + 4 * u, tw, h - 4 * u, 9 * u); slant(g.fillStyle(0xffffff, 1), tx, y + 2 * u, tw, h - 4 * u, 9 * u); }
+        if (i === active) { slant(g.fillStyle(0x000000, 0.08), tx, y + 4 * u, tw, h - 4 * u, 9 * u); slant(g.fillStyle(0x3a3d45, 1), tx, y + 2 * u, tw, h - 4 * u, 9 * u); } // pastille graphite (thème sombre) : texte clair lisible
         layer.add(text(scene, tx + tw / 2, y + h / 2, t, 14, i === active ? UI.inkCss : UI.bodyCss, [0.5, 0.5]).setDepth(3));
         layer.add(scene.add.zone(tx + tw / 2, y + h / 2, tw, h).setInteractive().setDepth(5)).on('pointerdown', () => onTab(i));
       });

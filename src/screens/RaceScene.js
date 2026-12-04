@@ -142,6 +142,7 @@ export class RaceScene extends Phaser.Scene {
     if (!this.toastObj) this.nextToast();
   }
   nextToast() {
+    if (this.tuto?.queue.length && this.hud?.pitCard?.on) { this.toastObj = { wait: true }; this.time.delayedCall(800, () => this.nextToast()); return; } // pas par-dessus la carte d'arrêt au stand
     const str = this.tuto?.queue.shift();
     if (!str) { this.toastObj = null; return; }
     const L = this.L, u = L.u, box = L.track;
@@ -150,7 +151,8 @@ export class RaceScene extends Phaser.Scene {
     g.fillStyle(UI.dark, 0.9).fillRoundedRect(t.x - t.width / 2 - 14 * u, t.y - t.height - 10 * u, t.width + 28 * u, t.height + 20 * u, 14 * u);
     this.toastObj = { t, g };
     for (const o of [t, g]) { o.alpha = 0; this.tweens.add({ targets: o, alpha: 1, duration: 200 }); }
-    this.time.delayedCall(4000, () => {
+    t.setInteractive().on('pointerdown', () => { t.destroy(); g.destroy(); }); // toucher le conseil le ferme tout de suite
+    this.time.delayedCall(3200, () => {
       if (!t.active) { this.nextToast(); return; }
       this.tweens.add({ targets: [t, g], alpha: 0, duration: 250, onComplete: () => { t.destroy(); g.destroy(); this.nextToast(); } });
     });

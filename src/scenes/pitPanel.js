@@ -38,12 +38,12 @@ export class PitPanel {
     this.stateY = A.y + pad + 46 * u;
     // trois gommes
     const gapT = compact ? 4 * u : 6 * u, tw = (A.w - 2 * pad - 2 * gapT) / 3, ty = A.y + pad + 62 * u;
-    const th = Math.max(48 * u, Math.min(62 * u, A.h - (ty - A.y) - 44 * u - 2 * pad));
+    const th = Math.max(34 * u, Math.min(62 * u, A.h - (ty - A.y) - 44 * u - 2 * pad - 6 * u)); // jamais sous le bouton principal
     this.tiles = KEYS.map((key, i) => {
       const t = TIRES[key], x = A.x + pad + i * (tw + gapT);
       const nm = add(text(scene, x + tw / 2, ty + th * (compact ? 0.68 : 0.56), t.name, compact ? 12 : 14, UI.inkCss, [0.5, 0.5]).setDepth(16));
       if (nm.width > tw - 4 * u) nm.setText(t.name.slice(0, 3) + '.');
-      if (!compact) {
+      if (!compact && th >= 52 * u) { // sous-texte seulement s'il a la place
         const sub = add(text(scene, x + tw / 2, ty + th * 0.82, `${t.grip > 0 ? '+' : ''}${fr(t.grip * 100, 1)} % · tient ${t.life} s`, 11, UI.softCss, [0.5, 0.5]).setDepth(16));
         if (sub.width > tw - 6 * u) sub.setText(`${t.grip > 0 ? '+' : ''}${fr(t.grip * 100, 1)} % · ${t.life} s`);
       }
