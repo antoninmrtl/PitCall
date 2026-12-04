@@ -83,7 +83,9 @@ export class Juice {
         this.g.fillStyle(k > 0.6 ? 0xfff1a8 : k > 0.3 ? 0xffb020 : 0xff5a1f, k).fillCircle(p.x, p.y, p.r * (0.5 + k));
       } else {
         const k = p.life / p.max;
-        this.g.fillStyle(0xffffff, 0.5 * k).fillCircle(p.x, p.y, p.r * (2 - k));
+        // fumée de pneus : voile gris léger qui s'étale (pas de boule blanche)
+        this.g.fillStyle(0xb8bcc4, 0.18 * k).fillCircle(p.x, p.y, p.r * (2.4 - k));
+        this.g.fillStyle(0xd8dbe0, 0.12 * k).fillCircle(p.x, p.y, p.r * (1.2 - 0.5 * k));
       }
     }
   }

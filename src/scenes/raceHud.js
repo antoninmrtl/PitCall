@@ -7,6 +7,7 @@ import { G } from '../game/state.js';
 import { text, card, iconButton, ICONS, fr, place, slant, slantStroke, italic } from './ui.js';
 import { tireChip } from './blocks.js';
 import { TimingTower } from './timingTower.js';
+import { MiniMap, PitCard } from './hudExtras.js';
 import { isMuted, setMuted } from '../platform/audio.js';
 
 const ATK = TEAMS[PLAYER].color, DEF = 0x2ba3c4, ECO = 0x34a853, PIT = 0x5e5ce6;
@@ -59,7 +60,8 @@ export class RaceHud {
     this.scene = scene; this.layer = layer; this.shakeUntil = 0; this.hideSlot = null;
     // barre du haut : pastille d'infos + caméra + son + pause
     this.topG = add(scene.add.graphics().setDepth(29));
-    this.topT = add(italic(text(scene, L.top.x + 16 * u, L.top.y + 18 * u, '', 15, '#ffffff', [0, 0.5])).setDepth(30));
+    this.kickT = add(text(scene, L.top.x + 17 * u, L.top.y + 7 * u, '', 11, UI.accentCss).setDepth(30));
+    this.topT = add(italic(text(scene, L.top.x + 15 * u, L.top.y + 30 * u, '', 19, '#ffffff', [0, 0.5])).setDepth(30));
     const by = L.top.y + 18 * u, bx = L.top.x + L.top.w - 18 * u;
     iconButton(scene, layer, bx, by, 17 * u, ICONS.pause, () => scene.pause());
     const snd = iconButton(scene, layer, bx - 42 * u, by, 17 * u, ICONS.sound(isMuted), () => { setMuted(!isMuted()); snd.redraw(); });
@@ -86,6 +88,8 @@ export class RaceHud {
     const gap = 8 * u, cw = (P.w - gap) / 2, cy = P.y + eh + gap, chh = Math.min(P.h - eh - gap, 250 * u);
     this.cardArea = { x: P.x, y: cy, w: P.w, h: chh };
     const ty = cy + chh + gap; // place libre sous les cartes (16:9) : tableau des écarts
+    this.mini = new MiniMap(scene, layer, scene.track);
+    this.pitCard = new PitCard(scene, layer);
     this.tower = TimingTower.fit(scene, layer, { x: P.x, y: ty, w: P.w, h: P.y + P.h - ty });
     this.cardG = add(scene.add.graphics().setDepth(9));
     this.cards = [0, 1].map((slot) => {
@@ -157,13 +161,16 @@ export class RaceHud {
     g.clear();
     // barre du haut
     const laps = Math.round(r.total / cfg.LAP), lap = Math.min(laps, Math.max(1, Math.floor(Math.max(0, ...mine.map((c) => c.s)) / cfg.LAP) + 1));
-    const label = r.sc ? 'Voiture de sécurité' : time < (this.camUntil || 0) ? this.camName : L.cw < 360 ? `Tour ${lap}/${laps}` : `${G.mode === 'daily' ? 'Défi du jour' : G.mode === 'quick' ? 'Course rapide' : `Course ${s.raceNo}/${cfg.RACES}`} · Tour ${lap}/${laps}`;
-    this.topT.setText(label);
-    const tw = Math.min(this.topMaxW, this.topT.width + 34 * u);
+    // carte sombre : petit titre jaune (mode, caméra, drapeau) + gros texte en italique (tour, voiture de sécurité)
+    const camOn = time < (this.camUntil || 0), mode = G.mode === 'daily' ? 'Défi du jour' : G.mode === 'quick' ? 'Course rapide' : `Course ${s.raceNo}/${cfg.RACES}`;
+    this.kickT.setText(r.sc ? 'Drapeau jaune' : camOn ? 'Caméra' : mode);
+    this.topT.setText(r.sc ? 'Voiture de sécurité' : camOn ? this.camName : `Tour ${lap}/${laps}`);
+    const tw = Math.min(this.topMaxW, Math.max(this.topT.width, this.kickT.width) + 34 * u), th = 46 * u;
     this.topG.clear();
-    slant(this.topG.fillStyle(r.sc ? (Math.sin(time / 160) > 0 ? 0xffb300 : 0xffd23f) : UI.track, 0.96), L.top.x, L.top.y + 1 * u, tw, 34 * u, 10 * u);
-    setCol(this.topT, r.sc ? UI.inkCss : '#ffffff');
-    slant(this.topG.fillStyle(TEAMS[PLAYER].color, 1), L.top.x, L.top.y + 1 * u, 7 * u, 34 * u, 0);
+    this.topG.fillStyle(UI.shadow, 0.35).fillRoundedRect(L.top.x + 2 * u, L.top.y + 3 * u, tw, th, 12 * u);
+    this.topG.fillStyle(r.sc ? (Math.sin(time / 160) > 0 ? 0x3a2f05 : 0x241d03) : UI.dark, 0.9).fillRoundedRect(L.top.x, L.top.y, tw, th, 12 * u).lineStyle(1 * u, r.sc ? UI.yellow : 0x2a2d33, 1).strokeRoundedRect(L.top.x, L.top.y, tw, th, 12 * u);
+    this.topG.fillStyle(r.sc ? UI.yellow : TEAMS[PLAYER].color, 1).fillRoundedRect(L.top.x + 7 * u, L.top.y + 9 * u, 3 * u, th - 18 * u, 1.5 * u);
+    setCol(this.kickT, UI.accentCss); setCol(this.topT, '#ffffff');
     // commentateur
     this.sayG.clear();
     this.offscreenArrows(mine);
@@ -199,6 +206,8 @@ export class RaceHud {
     let rx = E.x + E.w - 12 * u;
     for (let t = 2; t >= 1; t--) { const tt = this.rivalT[t - 1]; tt.setText(`${TEAMS[t].name} ${Math.floor(r.energy[t])}`).setX(rx); rx -= tt.width + 10 * u; }
     this.tower?.update(r, ranked, time);
+    this.mini.update(r, s.director?.zoom ?? 1);
+    this.pitCard.update(r);
     if (this.hideSlot === 'all') return;
     // cartes
     for (const c of mine) {

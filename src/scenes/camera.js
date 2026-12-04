@@ -22,7 +22,7 @@ export class CamDirector {
   constructor(scene, mode) {
     const L = scene.L, box = L.track;
     this.scene = scene; this.mode = mode;
-    this.cam = scene.cameras.main.setViewport(box.x, box.y, box.w, box.h).setBackgroundColor(0x34502a) // herbe du visuel « fin de journée »;
+    this.cam = scene.cameras.main.setViewport(box.x, box.y, box.w, box.h).setBackgroundColor(0x34502a); // herbe du visuel « fin de journée »
     this.cx = box.x + box.w / 2; this.cy = box.y + box.h / 2; this.zoom = 1; this.rot = 0; this.punch = 0;
     this.tvTarget = null; this.tvUntil = 0;
   }
@@ -63,12 +63,12 @@ export class CamDirector {
       mode = this.shot;
     }
     if (this.focusId != null) { follow(r.cars[this.focusId]); tz = 2.6; } // stand : on filme la voiture
-    else if (mode === 'tv') { const p = this.tvPoint(view, r, anyCar); tx = p.x; ty = p.y; tz = 2; }
+    else if (mode === 'tv') { const p = this.tvPoint(view, r, anyCar); tx = p.x; ty = p.y; tz = 2.6; }
     else if (mode === 'fight') { const p = this.tvPoint(view, r, true); tx = p.x; ty = p.y; tz = 2.5; }
-    else if (mode === 'A' || mode === 'B') { follow(mine[mode === 'A' ? 0 : 1]); tz = 2.3; }
+    else if (mode === 'A' || mode === 'B') { follow(mine[mode === 'A' ? 0 : 1]); tz = 2.8; }
     else if (mode === 'chase') { const sp = follow(mine[0]); tz = 2.8; trot = -(sp.angle + Math.PI / 2); }
     else if (mode === 'chaseAny') { const sp = follow(r.cars[this.shotCar ?? 0]); tz = 2.6; trot = -(sp.angle + Math.PI / 2); }
-    else if (mode === 'leader') { follow(live[0] || ranked[0]); tz = 2.2; }
+    else if (mode === 'leader') { follow(live[0] || ranked[0]); tz = 2.6; }
     else if (mode === 'heli') { // au-dessus du peloton, tourne lentement
       const pack = (live.length ? live : ranked).slice(0, 4).map((c) => view.sprites[c.id]);
       tx = pack.reduce((a, p) => a + p.x, 0) / pack.length; ty = pack.reduce((a, p) => a + p.y, 0) / pack.length;

@@ -3,8 +3,9 @@
 // qui se résorbe en ~1 s ; la voiture qui double se déporte et remonte à côté, celle doublée s'écarte.
 import { posAt } from '../core/track.js';
 import { PLAYER } from '../core/race.js';
-import { drawPitLane, pitOff, TEAMS, UI } from './art.js';
-import { drawTrackReal, makeCarTexturesReal, drawPaddock, REAL } from './artReal.js'; // ancien visuel : drawTrack / makeCarTextures (art.js)
+import { pitOff, TEAMS, UI } from './art.js';
+import { makeCarTexturesReal } from './artReal.js'; // ancien visuel : drawTrack / drawPitLane / makeCarTextures (art.js)
+import { geometry, bake, drawWorld } from './world/index.js';
 import { fitTrack } from './layout.js';
 import { text } from './ui.js';
 
@@ -18,21 +19,17 @@ export class RaceView {
     this.fit = fitTrack(L.track, track.bounds, u);
     scene.inTrack = true; // tout ce qui suit est filmé par la caméra du circuit
     makeCarTexturesReal(scene, u * HI);
-    // décor fixe dessiné UNE fois dans une texture (sinon des dizaines de milliers de formes à chaque image)
-    const B = L.track, k = Math.min(1.6, 2048 / Math.max(B.w, B.h, 1)); // plus fin que l'écran (net quand la caméra zoome), mémoire GPU raisonnable
-    const tg = scene.make.graphics({ x: 0, y: 0, add: false });
-    drawTrackReal(tg, B, this.fit, track, u);
-    drawPitLane(tg, this.fit, track, scene.cfg, u, posAt, { ...REAL, paddock: drawPaddock });
-    // limites de secteur : ligne pointillée en travers de la piste et deux panneaux violets
-    for (const f of [1 / 3, 2 / 3]) {
-      const p = posAt(track, f), q = this.fit.map(p.x, p.y), W = this.fit.width / 2;
-      for (let d = -W; d < W; d += 6 * u) { const a = d, b = Math.min(W, d + 3 * u); tg.lineStyle(1.6 * u, 0xffffff, 0.55).lineBetween(q.x + p.nx * a, q.y + p.ny * a, q.x + p.nx * b, q.y + p.ny * b); }
-      for (const sd of [-1, 1]) { const o = sd * (W + 5 * u); tg.fillStyle(0x1d2230, 1).fillRect(q.x + p.nx * o - 3 * u, q.y + p.ny * o - 3 * u, 6 * u, 6 * u); tg.fillStyle(0x8c4fe0, 1).fillRect(q.x + p.nx * o - 2 * u, q.y + p.ny * o - 2 * u, 4 * u, 4 * u); }
-    }
-    tg.setScale(k);
-    this.bgTex = scene.add.renderTexture(B.x, B.y, Math.max(2, Math.ceil(B.w * k) || 2), Math.max(2, Math.ceil(B.h * k) || 2)).setOrigin(0).setScale(1 / k).setDepth(0);
-    this.bgTex.draw(tg, -B.x * k, -B.y * k).render();
-    tg.destroy();
+    // décor fixe (des dizaines de milliers de formes) cuit UNE fois en tuiles haute résolution : net quand la caméra zoome
+    const B = L.track, G = geometry(B, this.fit, track, scene.cfg, u);
+    this.bg = bake(scene, B, (tg) => {
+      drawWorld(tg, G);
+      // limites de secteur : ligne pointillée en travers de la piste et deux panneaux violets
+      for (const f of [1 / 3, 2 / 3]) {
+        const p = posAt(track, f), q = this.fit.map(p.x, p.y), W = this.fit.width / 2;
+        for (let d = -W; d < W; d += 6 * u) { const a = d, b = Math.min(W, d + 3 * u); tg.lineStyle(1.6 * u, 0xffffff, 0.55).lineBetween(q.x + p.nx * a, q.y + p.ny * a, q.x + p.nx * b, q.y + p.ny * b); }
+        for (const sd of [-1, 1]) { const o = sd * (W + 5 * u); tg.fillStyle(0x1d2230, 1).fillRect(q.x + p.nx * o - 3 * u, q.y + p.ny * o - 3 * u, 6 * u, 6 * u); tg.fillStyle(0x8c4fe0, 1).fillRect(q.x + p.nx * o - 2 * u, q.y + p.ny * o - 2 * u, 4 * u, 4 * u); }
+      }
+    }, G.labels);
     this.fx = scene.add.graphics().setDepth(4);   // traînées, boucliers, halos
     this.glow = scene.add.graphics().setDepth(5).setBlendMode(Phaser.BlendModes.ADD); // phares et feux arrière (lumière additive)
     this.tagG = scene.add.graphics().setDepth(7);
@@ -242,7 +239,7 @@ export class RaceView {
   trail(c) {
     const r = this.race, u = this.scene.L.u, atk = r.t < c.attackUntil && !c.finished;
     const len = Math.max(0, c.v) * (atk ? 0.55 : 0.28), N = 5, w0 = this.carLen * (atk ? 0.6 : 0.42);
-    if (len < 0.5) return;
+    if (len < 0.5 || !atk) return; // traînée seulement en attaque (sinon : réalisme, les feux suffisent)
     let prev = this.carPos(c);
     for (let k = 1; k <= N; k++) {
       const q = this.carPos(c, (len * k) / N), a = 1 - k / N;

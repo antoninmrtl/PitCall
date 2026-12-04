@@ -7,14 +7,15 @@ export const REAL = { asphalt: 0x34363b, edge: 0x24262a, roof: 0x4a4e57, roofEdg
 const GRASS = [0x34502a, 0x304a26, 0x3a582f, 0x2b4422, 0x415f33];
 const GRAVEL = [0x9c8a66, 0x8f7e5c, 0xa99673, 0x806f50];
 const TREE = [0x1d3517, 0x26421d, 0x325426, 0x4a6a30];
-const CROWD = [0xff7a1a, 0x2e6bff, 0x8c4fe0, 0xffcc00, 0xffffff, 0xff3b30, 0x34c759, 0x1c1c1e];
+const CROWD = [0x2b2d33, 0x3a3d44, 0x50545c, 0x6b6f76, 0x8a7d6b, 0xd9d4c7, 0x9a3b2f, 0x34558a, 0xc96a2a]; // vêtements : surtout sombres, quelques couleurs
 const KERB = [0xc72a24, 0xdedede];
 
 function seeded(a) { return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const pick = (rng, a) => a[Math.floor(rng() * a.length)];
 
 /** Décor fixe du circuit, dessiné une fois dans une texture (voir RaceView). */
-export function drawTrackReal(g, box, fit, track, u) {
+/** `hooks` (facultatif, voir world/) : ground, runoff, trackside, buildings(stand), forest(stand) remplacent ou complètent les étapes. */
+export function drawTrackReal(g, box, fit, track, u, hooks = {}) {
   g.clear();
   const rng = seeded(11), rad = 16 * u;
   const pts = track.pts.map(([x, y]) => fit.map(x, y)), n = pts.length, W = fit.width;
@@ -52,6 +53,8 @@ export function drawTrackReal(g, box, fit, track, u) {
     if (inBox(x, y, 30 * u)) g.fillStyle(0x8a7a40, 0.08).fillEllipse(x, y, (40 + rng() * 60) * u, (24 + rng() * 40) * u);
   }
 
+  hooks.ground?.();
+  if (hooks.runoff) hooks.runoff(); else {
   // 2. dégagements : bacs à graviers à l'extérieur des virages (grain + bord)
   const gravel = [];
   for (let i = 0; i < n; i += 2) {
@@ -75,6 +78,7 @@ export function drawTrackReal(g, box, fit, track, u) {
     g.fillStyle(k % 4 < 2 ? 0xe0342c : 0xf2f2f2, 1).fillCircle(p.x, p.y, 0.9 * u);
   }
 
+  }
   // 3. rails et murets le long des lignes droites (côté extérieur), avec ombre
   for (let i = 0; i < n; i++) {
     if (corner(i) || pitZone(i)) continue;
@@ -150,6 +154,7 @@ export function drawTrackReal(g, box, fit, track, u) {
       g.fillStyle((i + j) % 2 ? 0x17181b : 0xf4f4f4, 1).fillRect(x - sq / 2, y - sq / 2, sq, sq);
     } }
 
+  hooks.trackside?.();
   // 5. tribune sur la ligne droite la plus dégagée : gradins, public, toit en verrière, ombre
   const standAt = (gi, side) => { const out = []; for (let k = -24; k <= 24; k += 2) { const i = (gi + k + n) % n, f = frame[i], o = side * W * 1.75; out.push({ x: pts[i].x + f.nx * o, y: pts[i].y + f.ny * o, f }); } return out; };
   let stand = [], side = 1, bestC = -1;
@@ -174,9 +179,9 @@ export function drawTrackReal(g, box, fit, track, u) {
         const o = side * (-sw / 2 + sw * (0.12 + row * 0.16));
         const A = q(a, o), B = q(b, o);
         g.lineStyle(0.6 * u, 0x3a3e46, 1).lineBetween(A.x, A.y, B.x, B.y);
-        for (let m = 0; m < 3; m++) {
+        for (let m = 0; m < 6; m++) {
           const t = rng(), x = A.x + (B.x - A.x) * t, y = A.y + (B.y - A.y) * t;
-          if (rng() < 0.85) g.fillStyle(pick(rng, CROWD), 1).fillCircle(x, y, 1.05 * u);
+          if (rng() < 0.8) { g.fillStyle(pick(rng, CROWD), 1).fillCircle(x, y, 0.75 * u); g.fillStyle(0xd9b38c, 0.8).fillCircle(x - 0.15 * u, y - 0.15 * u, 0.3 * u); }
         }
       }
     }
@@ -185,6 +190,8 @@ export function drawTrackReal(g, box, fit, track, u) {
     g.lineStyle(2.2 * u, 0x5b616b, 1).lineBetween(s0.x + s0.f.nx * ro, s0.y + s0.f.ny * ro, s1.x + s1.f.nx * ro, s1.y + s1.f.ny * ro);
   }
 
+  hooks.buildings?.(stand);
+  if (hooks.forest) { hooks.forest(stand); return; }
   // 6. arbres en relief : bosquets de houppiers qui se chevauchent, ombre portée
   const trees = [], want = Math.min(70, Math.floor((box.w * box.h) / (40 * u) ** 2));
   for (let t = 0; t < want * 8 && trees.length < want; t++) {
