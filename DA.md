@@ -1,4 +1,4 @@
-# Équipier : direction artistique
+# Pit Call : direction artistique
 
 - **Ton** : habillage de course télévisée, pas d'appli générique. Boutons en parallélogramme penché (`slant`), cartes aux coins coupés avec une ombre dure décalée, bandeau de titre coupé en biais avec une bande jaune, titres en italique, pas de libellés en majuscules. Aucun emoji.
 - **Couleurs** : fond #e6ebf2, encre #1d2230, gris #737b8c, jaune signal #ffd23f, asphalte #2a2f3c. Police Barlow Semi Condensed 600 copiée dans le jeu.

@@ -1,4 +1,5 @@
 // Sauvegarde locale : saison en cours, record, réglages. try/catch partout : en navigation privée
+// Clés de sauvegarde « equipier.* » gardées depuis le renommage en Pit Call (records conservés).
 // ou dans l'iframe d'un portail, localStorage peut être refusé ; on garde alors tout en mémoire.
 const mem = {};
 function get(key) { try { const v = localStorage.getItem(key); return v === null ? mem[key] ?? null : v; } catch { return mem[key] ?? null; } }

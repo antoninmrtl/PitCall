@@ -1,4 +1,4 @@
-# Équipier : brief
+# Pit Call : brief
 
 **La question :** est-ce qu'on prend plaisir à *diriger* deux voitures qui roulent seules, avec une énergie partagée et des décisions d'un seul toucher (attaquer, défendre, économiser, passer au stand) ?
 

@@ -1,4 +1,4 @@
-// Tous les réglages d'ÉQUIPIER. Une valeur gêne → une ligne ici, puis `node tools/simulate.js`.
+// Tous les réglages de PIT CALL. Une valeur gêne → une ligne ici, puis `node tools/simulate.js`.
 export const CONFIG = {
   // course
   LAP: 560, LAPS: 5,           // mètres par tour, nombre de tours (~95 s)
@@ -17,7 +17,7 @@ export const CONFIG = {
   SLIP_RANGE: 18, SLIP_BONUS: 0.025, // aspiration : +2,5 % à moins de 18 m derrière une voiture
   REPASS_DELAY: 3,             // une voiture qui vient d'être doublée ne peut pas redoubler avant 3 s
 
-  // énergie partagée de l'écurie (RELAIS) et ordres (ÉQUIPIER)
+  // énergie partagée de l'écurie (RELAIS) et ordres (PIT CALL)
   ENERGY_MAX: 100, ENERGY_START: 60, ENERGY_REGEN: 3, TANK_REGEN: 1.2, // par seconde ; TANK_REGEN = bonus de recharge par niveau de Réservoir
   // Attaque : +1 % de vitesse pendant 3 s, mais surtout double 6 fois plus vite ; elle chauffe le moteur et use les pneus.
   ATTACK_COST: 40, ATTACK_TIME: 4, ATTACK_BONUS: 0.06, ATTACK_PASS: 10, // Attaque : chère mais décisive (+6 % pendant 4 s, se porte à côté si proche)
